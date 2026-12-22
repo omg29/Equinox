@@ -6,6 +6,8 @@
 #include "equinox/tools.hpp"
 #include "equinox/chassis/odom.hpp"
 #include "pros/distance.h"
+#include "pros/misc.h"
+#include "pros/motors.h"
 
 namespace {
 int generation = 0; // bumping this cancels the running sequence
@@ -47,6 +49,7 @@ int DistanceReset::reset(float blend) {
     }
     // field coordinates, so skip mirroring
     if (used > 0) setPose(Pose(x, y, pose.theta), false);
+    if (blend >= 1) logEvent("distance reset used " + std::to_string(used) + " sensors");
     return used;
 }
 
@@ -200,22 +203,72 @@ void Tuner::start() {
 }
 
 // logging
-void startLogging(Bot& bot, pros::MotorGroup& left, pros::MotorGroup& right, const char* path) {
-    FILE* file = std::fopen(path, "w");
-    if (file == nullptr) return; // no SD card
-    std::fputs("ms,x,y,heading,temp\n", file);
-    pros::Task([&bot, &left, &right, file]() {
-        int lines = 0;
+bool startLogging(Bot& bot, pros::MotorGroup& left, pros::MotorGroup& right, std::uint32_t periodMs) {
+    if (!pros::c::usd_is_installed()) return false;
+    // never overwrite an old run
+    FILE* file = nullptr;
+    for (int i = 1; i < 1000 && file == nullptr; i++) {
+        char path[32];
+        std::snprintf(path, sizeof(path), "/usd/run%03d.csv", i);
+        FILE* old = std::fopen(path, "r");
+        if (old != nullptr) std::fclose(old);
+        else file = std::fopen(path, "w");
+    }
+    if (file == nullptr) return false;
+
+    std::vector<std::int8_t> ports = left.get_port_all();
+    for (std::int8_t p : right.get_port_all()) ports.push_back(p);
+    for (std::int8_t& p : ports) p = std::abs(p);
+    const std::vector<Mechanism*> mechs = Mechanism::instances();
+
+    std::fputs("ms,mode,battery_pct,battery_mv,x,y,heading,motion,running,target_x,target_y,error,left_cmd,right_cmd,"
+               "stick_y,stick_x", file);
+    for (int p : ports) std::fprintf(file, ",m%d_rpm,m%d_ma,m%d_temp", p, p, p);
+    for (Mechanism* m : mechs) {
+        const char* n = m->name.c_str();
+        std::fprintf(file, ",%s_pos,%s_target,%s_cmd,%s_mode,%s_ma,%s_temp", n, n, n, n, n, n);
+    }
+    std::fputs(",event\n", file);
+
+    pros::Task([=, &bot]() {
+        pros::Controller master(pros::E_CONTROLLER_MASTER);
+        std::vector<bool> missing(ports.size(), false);
+        std::uint32_t now = pros::millis(), flushed = now;
+        int lastMode = -1;
         while (true) {
-            const Pose p = bot.pose();
-            double temp = 0;
-            for (double t : left.get_temperature_all()) temp = std::max(temp, t);
-            for (double t : right.get_temperature_all()) temp = std::max(temp, t);
-            std::fprintf(file, "%u,%.2f,%.2f,%.2f,%.0f\n", static_cast<unsigned>(pros::millis()), p.x, p.y, p.theta,
-                         temp);
-            if (++lines % 20 == 0) std::fflush(file);
-            pros::delay(50);
+            const int mode = pros::competition::is_disabled() ? 0 : pros::competition::is_autonomous() ? 1 : 2;
+            const Pose pose = bot.pose();
+            const Bot::Stats s = bot.stats();
+            std::fprintf(file, "%u,%d,%.0f,%d,%.2f,%.2f,%.2f,%d,%d,%.2f,%.2f,%.2f,%.0f,%.0f,%d,%d",
+                         static_cast<unsigned>(pros::millis()), mode, pros::c::battery_get_capacity(),
+                         static_cast<int>(pros::c::battery_get_voltage()), pose.x, pose.y, pose.theta, s.motion,
+                         s.running, s.targetX, s.targetY, s.error, s.leftPower, s.rightPower,
+                         static_cast<int>(master.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y)),
+                         static_cast<int>(master.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X)));
+            for (std::size_t i = 0; i < ports.size(); i++) {
+                const int p = ports[i];
+                const bool gone = pros::Device::get_plugged_type(p) != pros::DeviceType::motor;
+                if (gone != missing[i]) logEvent("drive motor " + std::to_string(p) + (gone ? " LOST" : " back"));
+                missing[i] = gone;
+                std::fprintf(file, ",%.0f,%d,%.0f", pros::c::motor_get_actual_velocity(p),
+                             static_cast<int>(pros::c::motor_get_current_draw(p)), pros::c::motor_get_temperature(p));
+            }
+            for (Mechanism* m : mechs) {
+                const Mechanism::Stats ms = m->stats();
+                std::fprintf(file, ",%.1f,%.1f,%.0f,%d,%d,%.0f", ms.position, ms.target, ms.output, ms.mode, ms.current,
+                             ms.temp);
+            }
+            if (mode != lastMode) logEvent(mode == 0 ? "disabled" : mode == 1 ? "autonomous" : "driver");
+            lastMode = mode;
+            std::fprintf(file, ",%s\n", takeEvents().c_str());
+            // flush once a second, so pulling power loses very little
+            if (pros::millis() - flushed >= 1000) {
+                std::fflush(file);
+                flushed = pros::millis();
+            }
+            pros::Task::delay_until(&now, periodMs);
         }
     });
+    return true;
 }
 } // namespace equinox

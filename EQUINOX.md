@@ -29,7 +29,12 @@ Types: Lift/Arm, Intake, Claw, Flywheel, Flipper, Catapult, Piston, PTO.
     distanceReset.continuous(true);
 
 ## Tools
-StartupCheck, AutonSelector, Route (start from any section), Tuner, startLogging + tools/path_viewer.html.
+StartupCheck, AutonSelector, Route (start from any section), Tuner.
+
+## Logging
+`startLogging(bot, leftMotors, rightMotors);` writes /usd/run001.csv, run002.csv, ... Name mechanisms first
+(`lift.name = "lift";`). Add your own notes with `equinox::logEvent("grabbed pin");`.
+Open a run in tools/log_viewer.html.
 
 ## Test order
 1. Untouched auton/driver control on blocks  2. driveTo and turnTo  3. speed zones and triggers

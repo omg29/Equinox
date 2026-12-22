@@ -37,6 +37,26 @@ void equinox::every(std::function<void()> fn) {
     jobs().push_back(fn);
 }
 
+namespace {
+pros::Mutex eventMutex;
+std::string events;
+} // namespace
+
+void equinox::logEvent(const std::string& text) {
+    std::lock_guard<pros::Mutex> lock(eventMutex);
+    if (events.size() > 2000) return; // nothing is reading them
+    if (events.find(text) != std::string::npos) return; // don't repeat within one row
+    if (!events.empty()) events += "; ";
+    events += text;
+}
+
+std::string equinox::takeEvents() {
+    std::lock_guard<pros::Mutex> lock(eventMutex);
+    std::string out;
+    out.swap(events);
+    return out;
+}
+
 void equinox::start() {
     if (task == nullptr) task = new pros::Task(run, "equinox");
 }

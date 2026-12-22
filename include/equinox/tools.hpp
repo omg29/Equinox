@@ -111,6 +111,9 @@ class Tuner {
         std::size_t index = 0;
 };
 
-/** @brief CSV on the SD card: time, x, y, heading, hottest drive motor */
-void startLogging(Bot& bot, pros::MotorGroup& left, pros::MotorGroup& right, const char* path = "/usd/log.csv");
+/**
+ * @brief record everything to the SD card as /usd/run001.csv, run002.csv...
+ * Call after naming your mechanisms. Returns false if there is no card
+ */
+bool startLogging(Bot& bot, pros::MotorGroup& left, pros::MotorGroup& right, std::uint32_t periodMs = 50);
 } // namespace equinox

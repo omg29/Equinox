@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Equinox log viewer</title>
+<style>body{font:14px sans-serif;max-width:900px;margin:auto;padding:12px}canvas{max-width:100%;border:1px solid #888}
+li{cursor:pointer}.bad{color:#c00}</style>
+<p>Open a run file from the SD card: <input type="file" id="f" accept=".csv"></p>
+<h3>Problems and events (click one to jump there)</h3><ul id="ev"></ul>
+<p>Time <input type="range" id="t" min="0" value="0" style="width:70%"> <span id="ts"></span></p>
+<canvas id="field" width="600" height="600"></canvas>
+<p>Graph <select id="col"></select></p>
+<canvas id="graph" width="880" height="220"></canvas>
+<pre id="row"></pre>
+<script>
+const $ = id => document.getElementById(id), half = 70.2;
+let head = [], rows = [];
+const num = (r, name) => +r[head.indexOf(name)];
+function draw() {
+    const i = +$("t").value, f = $("field").getContext("2d"), g = $("graph").getContext("2d");
+    const px = x => (x + half) / (2 * half) * 600, py = y => (half - y) / (2 * half) * 600;
+    f.clearRect(0, 0, 600, 600);
+    f.strokeStyle = "#ccc";
+    for (let k = 1; k < 6; k++) { f.strokeRect(k * 100, 0, 0, 600); f.strokeRect(0, k * 100, 600, 0); }
+    f.strokeStyle = "#36c"; f.beginPath();
+    rows.forEach((r, k) => f[k ? "lineTo" : "moveTo"](px(num(r, "x")), py(num(r, "y"))));
+    f.stroke();
+    const r = rows[i];
+    f.fillStyle = "#c00"; f.fillRect(px(num(r, "x")) - 5, py(num(r, "y")) - 5, 10, 10);
+    f.fillStyle = "#090"; f.fillRect(px(num(r, "target_x")) - 3, py(num(r, "target_y")) - 3, 6, 6);
+    const v = rows.map(r => num(r, $("col").value)), lo = Math.min(...v), span = Math.max(...v) - lo || 1;
+    g.clearRect(0, 0, 880, 220);
+    g.beginPath();
+    v.forEach((y, k) => g[k ? "lineTo" : "moveTo"](k / (v.length - 1 || 1) * 880, 205 - (y - lo) / span * 190));
+    g.strokeStyle = "#36c"; g.stroke();
+    g.fillStyle = "#c00"; g.fillRect(i / (rows.length - 1 || 1) * 880, 0, 1, 220);
+    g.fillStyle = "#000"; g.fillText("max " + (lo + span).toFixed(1), 4, 10); g.fillText("min " + lo.toFixed(1), 4, 218);
+    $("ts").textContent = (num(r, "ms") / 1000).toFixed(2) + " s";
+    $("row").textContent = head.map((h, k) => h + ": " + r[k]).join("\n");
+}
+function problems() {
+    const out = [], flagged = new Set();
+    rows.forEach((r, i) => {
+        if (r[head.indexOf("event")]) out.push([i, r[head.indexOf("event")]]);
+        head.forEach((h, k) => {
+            const hot = h.endsWith("_temp") && +r[k] >= 55, low = h === "battery_pct" && +r[k] < 30;
+            if ((hot || low) && !flagged.has(h)) { flagged.add(h); out.push([i, (hot ? "HOT " : "LOW ") + h + " = " + r[k]]); }
+        });
+    });
+    $("ev").replaceChildren(...out.map(([i, text]) => {
+        const li = document.createElement("li");
+        li.textContent = (num(rows[i], "ms") / 1000).toFixed(2) + " s  " + text;
+        if (/TIMEOUT|LOST|HOT|LOW|failed|stall|jam|blocked/.test(text)) li.className = "bad";
+        li.onclick = () => { $("t").value = i; draw(); };
+        return li;
+    }));
+}
+$("f").onchange = async e => {
+    const lines = (await e.target.files[0].text()).trim().split("\n").map(l => l.trim().split(","));
+    head = lines.shift();
+    rows = lines.filter(r => r.length >= head.length - 1); // drop a half written last line
+    if (!rows.length) return;
+    $("t").max = rows.length - 1; $("t").value = 0;
+    $("col").replaceChildren(...head.slice(1, -1).map(h => new Option(h)));
+    $("col").value = "error";
+    problems(); draw();
+};
+$("t").oninput = $("col").onchange = draw;
+</script>

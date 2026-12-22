@@ -175,6 +175,8 @@ void Bot::tank(float l, float r) {
     }
     left.move_voltage(l / 127 * REF_MV);
     right.move_voltage(r / 127 * REF_MV);
+    info.leftPower = l;
+    info.rightPower = r;
 }
 
 void Bot::execute(Motion::Spec& s) {
@@ -198,6 +200,14 @@ void Bot::execute(Motion::Spec& s) {
     std::uint32_t settled = 0, stalled = 0;
     const std::uint32_t limit = s.timeout > 0 ? s.timeout : (turning ? 2000 : 4000);
     bool first = true;
+    const char* reason = nullptr;
+    static const char* const names[] = {"driveTo", "turnTo", "face", "pivot", "driveUntil"};
+    info.motion++;
+    info.running = true;
+    info.targetX = s.x;
+    info.targetY = s.y;
+    const std::string label = "motion " + std::to_string(info.motion) + " " + names[static_cast<int>(s.type)];
+    logEvent(label + " start");
 
     while (!cancelled && pros::millis() - begin < limit && s.compState == pros::competition::get_status()) {
         const std::uint32_t elapsed = pros::millis() - begin;
@@ -240,6 +250,8 @@ void Bot::execute(Motion::Spec& s) {
             remaining = dist;
         }
 
+        info.error = turning ? error : remaining;
+
         // speed zones, then optional deceleration curve
         for (const auto& zone : s.zones)
             if (remaining <= zone.distance) cap = std::min(cap, zone.speed);
@@ -276,29 +288,48 @@ void Bot::execute(Motion::Spec& s) {
         }
 
         // exits
-        if (s.until && s.until()) break;
+        if (s.until && s.until()) {
+            reason = "sensor reached";
+            break;
+        }
         if (s.type != Type::UNTIL) {
             const float range = turning ? settings.turnSettleRange : settings.settleRange;
             if (s.minSpeed > 0) {
                 // chaining: leave when close or once past the target
-                if (remaining < (turning ? 5 : 3)) break;
-                if (turning && !first && error * prevError < 0) break;
+                if (remaining < (turning ? 5 : 3) || (turning && !first && error * prevError < 0)) {
+                    reason = "chained";
+                    break;
+                }
             } else if (remaining < range) {
                 if (settled == 0) settled = pros::millis();
-                else if (pros::millis() - settled >= settings.settleTime) break;
+                else if (pros::millis() - settled >= settings.settleTime) {
+                    reason = "settled";
+                    break;
+                }
             } else settled = 0;
         }
         if (s.stall > 0 && elapsed > 300) {
             const float speed = std::fabs(left.get_actual_velocity()) + std::fabs(right.get_actual_velocity());
             if (speed < 10) {
                 if (stalled == 0) stalled = pros::millis();
-                else if (pros::millis() - stalled > s.stall) break;
+                else if (pros::millis() - stalled > s.stall) {
+                    reason = "stalled";
+                    break;
+                }
             } else stalled = 0;
         }
         prevError = error;
         first = false;
         pros::delay(10);
     }
+
+    if (reason == nullptr) {
+        if (cancelled) reason = "cancelled";
+        else if (s.compState != pros::competition::get_status()) reason = "mode changed";
+        else reason = "TIMEOUT";
+    }
+    logEvent(label + " " + reason + " error " + std::to_string(info.error).substr(0, 5));
+    info.running = false;
 
     if (s.minSpeed == 0 || cancelled) tank(0, 0);
     if (!cancelled && s.compState == pros::competition::get_status()) {

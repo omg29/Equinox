@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <string>
 
 namespace equinox {
 /** @brief unit suffixes: 12_in, 800_ms */
@@ -11,6 +12,10 @@ constexpr float operator""_in(unsigned long long v) { return static_cast<float>(
 constexpr std::uint32_t operator""_ms(unsigned long long v) { return static_cast<std::uint32_t>(v); }
 } // namespace literals
 
+/** @brief add a note to the SD card log. Safe to call from any task */
+void logEvent(const std::string& text);
+/** @brief take every note waiting to be written */
+std::string takeEvents();
 /** @brief start the shared task. Call first thing in initialize() */
 void start();
 /** @brief run a function every 10ms on the shared task. It must never block */

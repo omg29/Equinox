@@ -108,6 +108,14 @@ class Motion {
 
 class Bot {
     public:
+        /** @brief what the running motion is doing, for logging */
+        struct Stats {
+                int motion = 0; // counts up, 0 = none yet
+                bool running = false;
+                float targetX = 0, targetY = 0, error = 0, leftPower = 0, rightPower = 0;
+        };
+
+        Stats stats() const { return info; }
         Bot(Chassis& chassis, pros::MotorGroup& left, pros::MotorGroup& right, BotSettings settings = {});
 
         Motion driveTo(float x, float y, DriveParams params = {});
@@ -136,6 +144,7 @@ class Bot {
         void run();
         void execute(Motion::Spec& spec);
         void tank(float left, float right);
+        Stats info;
         Chassis& chassis;
         pros::MotorGroup& left;
         pros::MotorGroup& right;

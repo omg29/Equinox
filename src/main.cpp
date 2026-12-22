@@ -72,6 +72,11 @@ void initialize() {
     });
     selector.add("nothing", [] {});
     selector.start();
+
+    lift.name = "lift";
+    claw.name = "claw";
+    toggleArm.name = "toggle";
+    startLogging(bot, leftMotors, rightMotors); // needs an SD card
 }
 
 void disabled() {}

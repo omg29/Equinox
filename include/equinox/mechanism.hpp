@@ -65,6 +65,16 @@ class Mechanism {
 
         /** @brief stop every mechanism */
         static void stopAll();
+        static const std::vector<Mechanism*>& instances();
+
+        struct Stats {
+                float position, target, output;
+                int mode, current;
+                double temp;
+        };
+
+        Stats stats();
+        std::string name; // shows up in the log
 
         MechanismSettings settings; // can be changed mid-run
     protected:

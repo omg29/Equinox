@@ -31,10 +31,21 @@ Mechanism::Mechanism(std::initializer_list<std::int8_t> ports, std::int8_t rotat
 
 void Mechanism::init() {
     all().push_back(this);
+    name = "mech" + std::to_string(all().size());
     every([this]() {
         LOCK;
         update();
     });
+}
+
+const std::vector<Mechanism*>& Mechanism::instances() { return all(); }
+
+Mechanism::Stats Mechanism::stats() {
+    LOCK;
+    Stats s {position(), target, mode == Mode::IDLE ? 0 : lastOutput, static_cast<int>(mode), 0, 0};
+    for (int c : motors.get_current_draw_all()) s.current = std::max(s.current, c);
+    for (double t : motors.get_temperature_all()) s.temp = std::max(s.temp, t);
+    return s;
 }
 
 float Mechanism::position() {
@@ -65,7 +76,10 @@ Mechanism& Mechanism::moveTo(float position) {
     if (settings.minPos) position = std::max(position, *settings.minPos);
     if (settings.maxPos) position = std::min(position, *settings.maxPos);
     for (auto& rule : interlocks)
-        if (!rule(position)) return *this;
+        if (!rule(position)) {
+            logEvent(name + " blocked by interlock");
+            return *this;
+        }
     start(Mode::POSITION);
     prevError = position - this->position();
     target = position;
@@ -200,11 +214,17 @@ void Mechanism::update() {
                 zero();
                 return stop();
             }
-            if (now - startTime > 3000) return stop();
+            if (now - startTime > 3000) {
+                logEvent(name + " homing timed out");
+                return stop();
+            }
             break;
         case Mode::POSITION: {
             // without its sensor a lift would run away, so stop instead
-            if (sensorFailed()) return stop();
+            if (sensorFailed()) {
+                logEvent(name + " sensor failed");
+                return stop();
+            }
             const float error = target - position();
             integral += error;
             const float p = (error < 0 && settings.downKP) ? *settings.downKP : settings.kP;
@@ -216,7 +236,10 @@ void Mechanism::update() {
     }
     if (settings.stallStopMs > 0 && power != 0 && stalled(motors)) {
         if (stallStart == 0) stallStart = now;
-        else if (now - stallStart > settings.stallStopMs) return stop();
+        else if (now - stallStart > settings.stallStopMs) {
+            logEvent(name + " stall stop");
+            return stop();
+        }
     } else stallStart = 0;
     output(power);
 }
@@ -267,6 +290,7 @@ float Intake::filter(float out) {
             runStart = reverseUntil;
             jamStart = 0;
             tries++;
+            logEvent(name + " antijam");
         }
     } else {
         jamStart = 0;
