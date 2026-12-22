@@ -1,0 +1,410 @@
+#include <algorithm>
+#include <mutex>
+#include "equinox/mechanism.hpp"
+
+#define LOCK std::lock_guard<pros::RecursiveMutex> lock(mutex)
+
+namespace {
+std::vector<equinox::Mechanism*>& all() {
+    static std::vector<equinox::Mechanism*> list;
+    return list;
+}
+
+int fires = 0;
+
+bool stalled(pros::MotorGroup& motors) { return std::fabs(motors.get_actual_velocity()) < 5; }
+} // namespace
+
+namespace equinox {
+Mechanism::Mechanism(std::initializer_list<std::int8_t> ports, MechanismSettings settings)
+    : settings(settings),
+      motors(ports) {
+    init();
+}
+
+Mechanism::Mechanism(std::initializer_list<std::int8_t> ports, std::int8_t rotationPort, MechanismSettings settings)
+    : settings(settings),
+      motors(ports) {
+    sensor.emplace(rotationPort);
+    init();
+}
+
+void Mechanism::init() {
+    all().push_back(this);
+    every([this]() {
+        LOCK;
+        update();
+    });
+}
+
+float Mechanism::position() {
+    if (sensor && !sensorFailed()) return sensor->get_position() / 100.0f;
+    return motors.get_position();
+}
+
+bool Mechanism::sensorFailed() const { return sensor && sensor->get_position() == PROS_ERR; }
+
+void Mechanism::start(Mode next) {
+    mode = next;
+    startTime = pros::millis();
+    stallStart = 0;
+    maxTime = 0;
+    integral = 0;
+}
+
+Mechanism& Mechanism::move(float speed) {
+    LOCK;
+    // don't restart the timers if this command is already running
+    if (mode != Mode::MANUAL || power != speed) start(Mode::MANUAL);
+    power = speed;
+    return *this;
+}
+
+Mechanism& Mechanism::moveTo(float position) {
+    LOCK;
+    if (settings.minPos) position = std::max(position, *settings.minPos);
+    if (settings.maxPos) position = std::min(position, *settings.maxPos);
+    for (auto& rule : interlocks)
+        if (!rule(position)) return *this;
+    start(Mode::POSITION);
+    prevError = position - this->position();
+    target = position;
+    return *this;
+}
+
+Mechanism& Mechanism::moveTo(const std::string& preset) {
+    if (presets.count(preset)) moveTo(presets[preset]);
+    return *this;
+}
+
+Mechanism& Mechanism::nudge(float delta) { return moveTo((mode == Mode::POSITION ? target : position()) + delta); }
+
+Mechanism& Mechanism::moveFor(std::uint32_t ms, float speed) {
+    LOCK;
+    start(Mode::TIMED);
+    power = speed;
+    maxTime = ms;
+    return *this;
+}
+
+Mechanism& Mechanism::moveUntil(std::function<bool()> condition, float speed) {
+    LOCK;
+    start(Mode::UNTIL);
+    power = speed;
+    until = condition;
+    return *this;
+}
+
+Mechanism& Mechanism::timeout(std::uint32_t ms) {
+    LOCK;
+    maxTime = ms;
+    return *this;
+}
+
+bool Mechanism::isDone() const {
+    if (mode == Mode::POSITION) {
+        const float pos = (sensor && !sensorFailed()) ? sensor->get_position() / 100.0f : motors.get_position();
+        return std::fabs(target - pos) <= settings.settleRange;
+    }
+    return mode == Mode::IDLE || mode == Mode::MANUAL;
+}
+
+void Mechanism::wait() {
+    if (onSchedulerTask()) return; // waiting here would freeze everything
+    const std::uint32_t begin = pros::millis();
+    while (!isDone() && pros::millis() - begin < 5000) pros::delay(10);
+}
+
+void Mechanism::stop() {
+    LOCK;
+    start(Mode::IDLE);
+    motors.move(0);
+    motors.brake();
+    lastOutput = 0;
+}
+
+void Mechanism::stopAll() {
+    for (Mechanism* m : all()) m->stop();
+}
+
+void Mechanism::zero() {
+    LOCK;
+    if (sensor) sensor->reset_position();
+    motors.tare_position_all();
+    target = 0;
+}
+
+void Mechanism::home(float speed) {
+    LOCK;
+    start(Mode::HOME);
+    power = -std::fabs(speed);
+}
+
+void Mechanism::addPreset(const std::string& name, float position) { presets[name] = position; }
+
+void Mechanism::addInterlock(std::function<bool(float)> rule) { interlocks.push_back(rule); }
+
+void Mechanism::setBrakeMode(pros::motor_brake_mode_e_t mode) { motors.set_brake_mode_all(mode); }
+
+std::vector<std::int8_t> Mechanism::ports() { return motors.get_port_all(); }
+
+std::optional<std::int8_t> Mechanism::sensorPort() const {
+    if (!sensor) return std::nullopt;
+    return sensor->get_port();
+}
+
+void Mechanism::bind(pros::controller_digital_e_t forward, pros::controller_digital_e_t reverse, float step) {
+    auto held = std::make_shared<bool>(false);
+    every([=, this]() {
+        if (!pros::competition::is_disabled() && !pros::competition::is_autonomous()) {
+            pros::Controller master(pros::E_CONTROLLER_MASTER);
+            const bool up = master.get_digital(forward);
+            const bool down = master.get_digital(reverse);
+            if (up || down) {
+                // step > 0 moves a position target. A dead sensor falls back to plain power
+                if (step > 0 && !sensorFailed()) nudge(up ? step : -step);
+                else move(up ? settings.maxSpeed : -settings.downSpeed.value_or(settings.maxSpeed));
+                *held = true;
+            } else if (*held) {
+                if (step <= 0 || sensorFailed()) stop();
+                *held = false;
+            }
+        }
+    });
+}
+
+void Mechanism::output(float out) {
+    out = std::clamp(out, -settings.downSpeed.value_or(settings.maxSpeed), settings.maxSpeed);
+    if (settings.slew > 0) out = std::clamp(out, lastOutput - settings.slew, lastOutput + settings.slew);
+    lastOutput = out;
+    out = filter(out);
+    if (settings.maxTemp > 0 && motors.get_temperature() >= settings.maxTemp) out /= 2;
+    if (settings.currentLimit > 0) motors.set_current_limit_all(settings.currentLimit);
+    motors.move(out);
+}
+
+void Mechanism::update() {
+    if (pros::competition::is_disabled()) {
+        if (mode != Mode::IDLE) start(Mode::IDLE);
+        return;
+    }
+    const std::uint32_t now = pros::millis();
+    if (maxTime > 0 && now - startTime >= maxTime && mode != Mode::POSITION) return stop();
+    switch (mode) {
+        case Mode::IDLE: return;
+        case Mode::UNTIL:
+            if (until()) return stop();
+            break;
+        case Mode::HOME:
+            if (now - startTime > 250 && stalled(motors)) {
+                zero();
+                return stop();
+            }
+            if (now - startTime > 3000) return stop();
+            break;
+        case Mode::POSITION: {
+            // without its sensor a lift would run away, so stop instead
+            if (sensorFailed()) return stop();
+            const float error = target - position();
+            integral += error;
+            const float p = (error < 0 && settings.downKP) ? *settings.downKP : settings.kP;
+            output(error * p + integral * settings.kI + (error - prevError) * settings.kD + settings.kG);
+            prevError = error;
+            return;
+        }
+        default: break;
+    }
+    if (settings.stallStopMs > 0 && power != 0 && stalled(motors)) {
+        if (stallStart == 0) stallStart = now;
+        else if (now - stallStart > settings.stallStopMs) return stop();
+    } else stallStart = 0;
+    output(power);
+}
+
+// intake
+Intake::Intake(std::initializer_list<std::int8_t> ports, IntakeSettings config)
+    : Mechanism(ports, config.motor),
+      jam(config.antijam) {}
+
+void Intake::hold() {
+    stop();
+    motors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
+    motors.brake();
+}
+
+Mechanism& Intake::intakeUntilDetected(pros::Distance& distance, int mm) {
+    return moveUntil([&distance, mm]() { return distance.get() < mm; });
+}
+
+void Intake::colorSort(pros::Optical& optical, double minHue, double maxHue, std::uint32_t ejectMs) {
+    sorter = &optical;
+    hueMin = minHue;
+    hueMax = maxHue;
+    ejectTime = ejectMs;
+}
+
+float Intake::filter(float out) {
+    const std::uint32_t now = pros::millis();
+    if (out <= 0) {
+        jamStart = runStart = 0;
+        tries = 0;
+        return out;
+    }
+    if (runStart == 0) runStart = now;
+    if (sorter != nullptr && sorter->get_proximity() > 100) {
+        const double hue = sorter->get_hue();
+        // ranges that wrap past 360 (red) have min > max
+        const bool match = hueMin <= hueMax ? (hue >= hueMin && hue <= hueMax) : (hue >= hueMin || hue <= hueMax);
+        if (match) ejectUntil = now + ejectTime;
+    }
+    if (now < ejectUntil) return -127;
+    if (!jam || !antijamOn) return out;
+    if (now < reverseUntil) return -jam->reverseSpeed;
+    if (now - runStart > jam->spinupMs && stalled(motors) && tries < jam->maxTries) {
+        if (jamStart == 0) jamStart = now;
+        else if (now - jamStart > jam->detectMs) {
+            reverseUntil = now + jam->reverseMs;
+            runStart = reverseUntil;
+            jamStart = 0;
+            tries++;
+        }
+    } else {
+        jamStart = 0;
+        if (!stalled(motors)) tries = 0;
+    }
+    return out;
+}
+
+// piston
+Piston::Piston(std::uint8_t port, bool reversed, bool startExtended)
+    : out(port, startExtended != reversed),
+      reversed(reversed),
+      state(startExtended) {}
+
+Piston::Piston(pros::adi::ext_adi_port_pair_t port, bool reversed, bool startExtended)
+    : out(port, startExtended != reversed),
+      reversed(reversed),
+      state(startExtended) {}
+
+void Piston::set(bool extended) {
+    if (extended != state) fires++;
+    state = extended;
+    out.set_value(extended != reversed);
+}
+
+void Piston::pulse(std::uint32_t ms) {
+    toggle();
+    pros::Task([this, ms]() {
+        pros::delay(ms);
+        toggle();
+    });
+}
+
+void Piston::bind(pros::controller_digital_e_t button) {
+    when(
+        [button]() {
+            return !pros::competition::is_autonomous() &&
+                   pros::Controller(pros::E_CONTROLLER_MASTER).get_digital(button);
+        },
+        [this]() { toggle(); });
+}
+
+int Piston::fireCount() { return fires; }
+
+// claw
+Claw::Claw(std::initializer_list<std::int8_t> ports, ClawSettings claw, MechanismSettings settings)
+    : Mechanism(ports, settings),
+      config(claw) {}
+
+void Claw::open() {
+    closed = false;
+    armed = false;
+    moveFor(config.openMs, config.openSpeed);
+}
+
+void Claw::close() {
+    closed = true;
+    move(config.gripSpeed);
+}
+
+bool Claw::hasGrabbed() { return closed && pros::millis() - startTime > 200 && motors.get_efficiency() < 20; }
+
+void Claw::autoClamp(pros::Distance& distance) {
+    sensorMm = &distance;
+    clampOn = true;
+    every([this]() {
+        if (!clampOn || pros::competition::is_disabled()) return;
+        const bool near = sensorMm->get() <= config.clampMm;
+        if (!near) armed = true;
+        else if (armed && !closed) close();
+    });
+}
+
+// flywheel
+Flywheel::Flywheel(std::initializer_list<std::int8_t> ports, float gearRatio, FlywheelSettings fly)
+    : Mechanism(ports),
+      config(fly),
+      ratio(gearRatio) {}
+
+void Flywheel::spin(float rpm) {
+    LOCK;
+    targetRpm = rpm;
+    if (rpm == 0) stop();
+    else start(Mode::MANUAL);
+}
+
+float Flywheel::rpm() { return motors.get_actual_velocity() * ratio; }
+
+void Flywheel::update() {
+    if (mode != Mode::MANUAL || pros::competition::is_disabled()) return;
+    const float error = targetRpm - rpm();
+    float out = config.kS + config.kV * targetRpm / ratio + config.kP * error / ratio;
+    if (error > config.readyRange) out += config.boost;
+    motors.move(std::clamp(out, 0.0f, 127.0f));
+}
+
+void Flywheel::waitUntilReady(std::uint32_t timeoutMs) {
+    const std::uint32_t begin = pros::millis();
+    while (std::fabs(targetRpm - rpm()) > config.readyRange && pros::millis() - begin < timeoutMs) pros::delay(10);
+}
+
+// flipper
+void Flipper::flipUntilColor(pros::Optical& optical, double minHue, double maxHue, int maxFlips) {
+    for (int i = 0; i < maxFlips; i++) {
+        const double hue = optical.get_hue();
+        const bool match = minHue <= maxHue ? (hue >= minHue && hue <= maxHue) : (hue >= minHue || hue <= maxHue);
+        if (match) return;
+        flip();
+        wait();
+        pros::delay(100);
+    }
+}
+
+// catapult
+Catapult::Catapult(std::initializer_list<std::int8_t> ports, std::int8_t rotationPort, float loadAngle)
+    : Mechanism(ports, rotationPort),
+      loadAngle(loadAngle) {}
+
+void Catapult::load() {
+    moveUntil([this]() { return std::fabs(std::remainder(sensor->get_angle() / 100.0f - loadAngle, 360.0f)) < 4; });
+    timeout(2000);
+}
+
+void Catapult::fire(std::uint32_t releaseMs) {
+    moveFor(releaseMs);
+    if (!autoReload) return;
+    wait();
+    load();
+}
+
+// pto
+void PTO::engage() {
+    piston.extend();
+    pros::delay(shiftMs);
+}
+
+void PTO::disengage() {
+    piston.retract();
+    pros::delay(shiftMs);
+}
+} // namespace equinox

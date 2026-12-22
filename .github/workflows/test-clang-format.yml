@@ -13,8 +13,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@v2
-    - uses: d-griet/clang-format-lint-action@99a106be2f3f1a92d9783ea7c744fde62d8ce1fa
+    - uses: DoozyX/clang-format-lint-action@v0.14
       with:
         source: './src/lemlib ./include/lemlib'
         extensions: 'hpp,cpp'
-        clangFormatVersion: 19
+        clangFormatVersion: 14

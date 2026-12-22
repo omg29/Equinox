@@ -1,7 +1,7 @@
 name: Add Template to Pull Request 
 on:
   workflow_run:
-    workflows: ['PROS Build Template']
+    workflows: ['Build Template']
     types: [completed]
 jobs:
   pr_comment:

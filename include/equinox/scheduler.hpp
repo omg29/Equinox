@@ -1,0 +1,22 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+
+namespace equinox {
+/** @brief unit suffixes: 12_in, 800_ms */
+inline namespace literals {
+constexpr float operator""_in(long double v) { return static_cast<float>(v); }
+constexpr float operator""_in(unsigned long long v) { return static_cast<float>(v); }
+constexpr std::uint32_t operator""_ms(unsigned long long v) { return static_cast<std::uint32_t>(v); }
+} // namespace literals
+
+/** @brief start the shared task. Call first thing in initialize() */
+void start();
+/** @brief run a function every 10ms on the shared task. It must never block */
+void every(std::function<void()> fn);
+/** @brief run action once each time condition goes from false to true */
+void when(std::function<bool()> condition, std::function<void()> action);
+/** @brief true when called from the shared task */
+bool onSchedulerTask();
+} // namespace equinox
