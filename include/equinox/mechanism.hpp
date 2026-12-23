@@ -14,6 +14,7 @@
 #include "pros/rotation.hpp"
 #include "pros/rtos.hpp"
 #include "equinox/scheduler.hpp"
+#include "equinox/devices.hpp"
 
 namespace equinox {
 /** @brief settings. Leave out what you don't need, but keep this order */
@@ -139,8 +140,10 @@ class Intake : public Mechanism {
 
 class Piston {
     public:
-        explicit Piston(std::uint8_t port, bool reversed = false, bool startExtended = false);
-        Piston(pros::adi::ext_adi_port_pair_t port, bool reversed = false, bool startExtended = false);
+        /** @param port brain ADI port, 'A' to 'H' */
+        explicit Piston(char port, bool reversed = false, bool startExtended = false);
+        /** @brief on a 3-wire expander: smart port of the expander, then its ADI letter */
+        Piston(std::uint8_t expander, char port, bool reversed = false, bool startExtended = false);
         void set(bool extended);
         void extend() { set(true); }
         void retract() { set(false); }

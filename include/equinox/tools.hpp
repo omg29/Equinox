@@ -58,14 +58,10 @@ class Sequence {
 /** @brief stop all macros, motions and mechanisms when button is pressed */
 void bindEmergencyCancel(Bot& bot, pros::controller_digital_e_t button);
 
-/** @brief check ports are plugged in. Rumbles and prints the bad ones */
+/** @brief checks every registered port is plugged in and used once. Rumbles and shows the bad ones */
 class StartupCheck {
     public:
-        StartupCheck& expect(std::int8_t port, pros::DeviceType type);
-        StartupCheck& motors(const std::vector<std::int8_t>& ports);
         bool run();
-    private:
-        std::vector<std::pair<std::int8_t, pros::DeviceType>> list;
 };
 
 /** @brief brain screen auton picker. Tap left or right half */

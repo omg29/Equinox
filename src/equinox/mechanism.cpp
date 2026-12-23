@@ -19,6 +19,7 @@ namespace equinox {
 Mechanism::Mechanism(std::initializer_list<std::int8_t> ports, MechanismSettings settings)
     : settings(settings),
       motors(ports) {
+    for (int p : ports) registerDevice(p, pros::DeviceType::motor);
     init();
 }
 
@@ -26,6 +27,8 @@ Mechanism::Mechanism(std::initializer_list<std::int8_t> ports, std::int8_t rotat
     : settings(settings),
       motors(ports) {
     sensor.emplace(rotationPort);
+    for (int p : ports) registerDevice(p, pros::DeviceType::motor);
+    registerDevice(rotationPort, pros::DeviceType::rotation);
     init();
 }
 
@@ -300,15 +303,20 @@ float Intake::filter(float out) {
 }
 
 // piston
-Piston::Piston(std::uint8_t port, bool reversed, bool startExtended)
-    : out(port, startExtended != reversed),
+Piston::Piston(char port, bool reversed, bool startExtended)
+    : out(static_cast<std::uint8_t>(port), startExtended != reversed),
       reversed(reversed),
       state(startExtended) {}
 
-Piston::Piston(pros::adi::ext_adi_port_pair_t port, bool reversed, bool startExtended)
-    : out(port, startExtended != reversed),
+Piston::Piston(std::uint8_t expander, char port, bool reversed, bool startExtended)
+    : out(pros::adi::ext_adi_port_pair_t {expander, port}, startExtended != reversed),
       reversed(reversed),
-      state(startExtended) {}
+      state(startExtended) {
+    // several pistons can share one expander
+    for (const auto& d : deviceList())
+        if (d.first == expander && d.second == pros::DeviceType::adi) return;
+    registerDevice(expander, pros::DeviceType::adi);
+}
 
 void Piston::set(bool extended) {
     if (extended != state) fires++;

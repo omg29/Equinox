@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include "pros/misc.hpp"
 
 namespace equinox {
 /** @brief unit suffixes: 12_in, 800_ms */
@@ -16,6 +17,13 @@ constexpr std::uint32_t operator""_ms(unsigned long long v) { return static_cast
 void logEvent(const std::string& text);
 /** @brief take every note waiting to be written */
 std::string takeEvents();
+/** @brief run fn once, when equinox::start() is called. Use it for subsystem setup */
+struct onStart {
+        explicit onStart(std::function<void()> fn);
+};
+
+/** @brief run action when a master controller button is pressed in driver control */
+void onPress(pros::controller_digital_e_t button, std::function<void()> action);
 /** @brief start the shared task. Call first thing in initialize() */
 void start();
 /** @brief run a function every 10ms on the shared task. It must never block */

@@ -19,6 +19,7 @@ DistanceReset::DistanceReset(Bot& bot, std::vector<WallSensor> sensors, ResetSet
     : bot(bot),
       sensors(sensors),
       settings(settings) {
+    for (const WallSensor& s : sensors) registerDevice(s.port, pros::DeviceType::distance);
     every([this]() {
         if (correcting && !pros::competition::is_disabled()) reset(gain);
     });
@@ -109,25 +110,23 @@ void bindEmergencyCancel(Bot& bot, pros::controller_digital_e_t button) {
 }
 
 // startup check
-StartupCheck& StartupCheck::expect(std::int8_t port, pros::DeviceType type) {
-    list.push_back({static_cast<std::int8_t>(std::abs(port)), type});
-    return *this;
-}
-
-StartupCheck& StartupCheck::motors(const std::vector<std::int8_t>& ports) {
-    for (std::int8_t port : ports) expect(port, pros::DeviceType::motor);
-    return *this;
-}
-
 bool StartupCheck::run() {
     std::string bad;
-    for (const auto& [port, type] : list)
-        if (pros::Device::get_plugged_type(port) != type) bad += std::to_string(port) + " ";
+    const auto& list = deviceList();
+    for (std::size_t i = 0; i < list.size(); i++) {
+        const auto& [port, type] = list[i];
+        bool used = false;
+        for (std::size_t j = 0; j < i; j++) used = used || list[j].first == port;
+        if (used) bad += std::to_string(port) + "(used twice) ";
+        else if (pros::Device::get_plugged_type(port) != type) bad += std::to_string(port) + " ";
+    }
     if (bad.empty()) return true;
+    std::printf("Check ports: %s\n", bad.c_str());
+    logEvent("check ports " + bad);
     pros::Controller master(pros::E_CONTROLLER_MASTER);
     master.rumble("---");
     pros::delay(60); // the controller only accepts one update every 50ms
-    master.set_text(0, 0, "Check port " + bad);
+    master.set_text(0, 0, "Port " + bad);
     return false;
 }
 

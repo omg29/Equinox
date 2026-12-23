@@ -2,9 +2,18 @@
 
 Based on LemLib (MIT, see LICENSE). Not yet tested on a robot.
 
-## Setup
-Call `equinox::start()` first in `initialize()`. Declare mechanisms, sequences and routes as globals
-(they keep running in the background, so they must not be destroyed). `src/main.cpp` is a full example.
+## Layout
+- `src/main.cpp`: drive motors, IMU, odom pods, auton selector
+- `include/subsystems.hpp`: every other motor, sensor and piston
+- `src/<name>.cpp` + `include/<name>.hpp`: one pair per subsystem
+- `src/autons.cpp`: routes. `src/macros.cpp`: sequences
+
+## Adding a subsystem
+1. Declare it in subsystems.hpp: `inline equinox::Intake intake({7});` and `inline equinox::Piston wing('C');`
+2. Make intake.hpp and intake.cpp, and put its setup in `equinox::onStart setup([] { ... });`
+
+That's it. Ports are checked and logged automatically. Use `equinox::Distance`, `equinox::Optical` and
+`equinox::Rotation` for sensors so they get checked too. Pistons on the brain's own ADI ports can't be detected.
 
 ## Drive
     bot.driveTo(24, 36);                        // queued, returns right away
@@ -29,7 +38,7 @@ Types: Lift/Arm, Intake, Claw, Flywheel, Flipper, Catapult, Piston, PTO.
     distanceReset.continuous(true);
 
 ## Tools
-StartupCheck, AutonSelector, Route (start from any section), Tuner.
+StartupCheck (automatic for declared ports), AutonSelector, Route (start from any section), Tuner.
 
 ## Logging
 `startLogging(bot, leftMotors, rightMotors);` writes /usd/run001.csv, run002.csv, ... Name mechanisms first

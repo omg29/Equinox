@@ -75,7 +75,12 @@ Bot::Bot(Chassis& chassis, pros::MotorGroup& left, pros::MotorGroup& right, BotS
     : settings(settings),
       chassis(chassis),
       left(left),
-      right(right) {}
+      right(right) {
+    onStart([this]() {
+        for (int p : this->left.get_port_all()) registerDevice(p, pros::DeviceType::motor);
+        for (int p : this->right.get_port_all()) registerDevice(p, pros::DeviceType::motor);
+    });
+}
 
 Motion Bot::driveTo(float x, float y, DriveParams params) {
     Motion::Spec s;

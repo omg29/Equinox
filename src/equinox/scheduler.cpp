@@ -18,6 +18,11 @@ std::vector<std::function<void()>>& jobs() {
 
 pros::Task* task = nullptr;
 
+std::vector<std::function<void()>>& setups() {
+    static std::vector<std::function<void()>> list;
+    return list;
+}
+
 void run() {
     std::uint32_t now = pros::millis();
     while (true) {
@@ -57,8 +62,21 @@ std::string equinox::takeEvents() {
     return out;
 }
 
+equinox::onStart::onStart(std::function<void()> fn) { setups().push_back(fn); }
+
+void equinox::onPress(pros::controller_digital_e_t button, std::function<void()> action) {
+    when(
+        [button]() {
+            return !pros::competition::is_autonomous() && !pros::competition::is_disabled() &&
+                   pros::Controller(pros::E_CONTROLLER_MASTER).get_digital(button);
+        },
+        action);
+}
+
 void equinox::start() {
-    if (task == nullptr) task = new pros::Task(run, "equinox");
+    if (task != nullptr) return;
+    for (auto& setup : setups()) setup();
+    task = new pros::Task(run, "equinox");
 }
 
 void equinox::when(std::function<bool()> condition, std::function<void()> action) {

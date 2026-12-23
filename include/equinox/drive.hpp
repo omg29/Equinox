@@ -7,6 +7,7 @@
 #include <vector>
 #include "equinox/chassis/chassis.hpp"
 #include "equinox/scheduler.hpp"
+#include "equinox/devices.hpp"
 #include "pros/distance.hpp"
 #include "pros/misc.hpp"
 
