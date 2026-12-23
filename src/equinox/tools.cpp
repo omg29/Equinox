@@ -90,23 +90,26 @@ void Sequence::run() {
 }
 
 void Sequence::bind(pros::controller_digital_e_t button) {
-    when(
-        [button]() {
-            return !pros::competition::is_autonomous() &&
-                   pros::Controller(pros::E_CONTROLLER_MASTER).get_digital(button);
-        },
-        [this]() { run(); });
+    onPress(button, [this]() { run(); });
 }
 
 void Sequence::cancel() { generation++; }
 
 void bindEmergencyCancel(Bot& bot, pros::controller_digital_e_t button) {
+    claimButton(button);
     when([button]() { return pros::Controller(pros::E_CONTROLLER_MASTER).get_digital(button); },
          [&bot]() {
              Sequence::cancel();
              bot.cancel();
              Mechanism::stopAll();
          });
+}
+
+void init(Chassis& chassis, Bot& bot) {
+    start();
+    chassis.calibrate();
+    StartupCheck().run(); // after calibrate, so its messages aren't covered
+    startLogging(bot);
 }
 
 // startup check
@@ -120,6 +123,7 @@ bool StartupCheck::run() {
         if (used) bad += std::to_string(port) + "(used twice) ";
         else if (pros::Device::get_plugged_type(port) != type) bad += std::to_string(port) + " ";
     }
+    if (!buttonClashes().empty()) bad += "button " + buttonClashes();
     if (bad.empty()) return true;
     std::printf("Check ports: %s\n", bad.c_str());
     logEvent("check ports " + bad);
@@ -202,7 +206,7 @@ void Tuner::start() {
 }
 
 // logging
-bool startLogging(Bot& bot, pros::MotorGroup& left, pros::MotorGroup& right, std::uint32_t periodMs) {
+bool startLogging(Bot& bot, std::uint32_t periodMs) {
     if (!pros::c::usd_is_installed()) return false;
     // never overwrite an old run
     FILE* file = nullptr;
@@ -215,8 +219,7 @@ bool startLogging(Bot& bot, pros::MotorGroup& left, pros::MotorGroup& right, std
     }
     if (file == nullptr) return false;
 
-    std::vector<std::int8_t> ports = left.get_port_all();
-    for (std::int8_t p : right.get_port_all()) ports.push_back(p);
+    std::vector<std::int8_t> ports = bot.motorPorts();
     for (std::int8_t& p : ports) p = std::abs(p);
     const std::vector<Mechanism*> mechs = Mechanism::instances();
 
@@ -227,6 +230,12 @@ bool startLogging(Bot& bot, pros::MotorGroup& left, pros::MotorGroup& right, std
         const char* n = m->name.c_str();
         std::fprintf(file, ",%s_pos,%s_target,%s_cmd,%s_mode,%s_ma,%s_temp", n, n, n, n, n, n);
     }
+    const std::vector<Piston*> pistons = Piston::instances();
+    for (Piston* p : pistons) std::fprintf(file, ",%s", p->name.c_str());
+    std::vector<int> distances;
+    for (const auto& [port, type] : deviceList())
+        if (type == pros::DeviceType::distance) distances.push_back(port);
+    for (int p : distances) std::fprintf(file, ",dist%d_mm", p);
     std::fputs(",event\n", file);
 
     pros::Task([=, &bot]() {
@@ -257,6 +266,8 @@ bool startLogging(Bot& bot, pros::MotorGroup& left, pros::MotorGroup& right, std
                 std::fprintf(file, ",%.1f,%.1f,%.0f,%d,%d,%.0f", ms.position, ms.target, ms.output, ms.mode, ms.current,
                              ms.temp);
             }
+            for (Piston* p : pistons) std::fprintf(file, ",%d", p->isExtended());
+            for (int p : distances) std::fprintf(file, ",%d", static_cast<int>(pros::c::distance_get(p)));
             if (mode != lastMode) logEvent(mode == 0 ? "disabled" : mode == 1 ? "autonomous" : "driver");
             lastMode = mode;
             std::fprintf(file, ",%s\n", takeEvents().c_str());

@@ -14,7 +14,6 @@
 namespace equinox {
 /** @brief settings. Keep this order when filling it in */
 struct BotSettings {
-        float trackWidth = 12;
         float kP = 10, kD = 3; // driving
         float turnKP = 2, turnKD = 10; // turning
         float accel = 8; // max change in power per 10ms
@@ -117,7 +116,10 @@ class Bot {
         };
 
         Stats stats() const { return info; }
-        Bot(Chassis& chassis, pros::MotorGroup& left, pros::MotorGroup& right, BotSettings settings = {});
+        std::vector<std::int8_t> motorPorts() const;
+        pros::MotorGroup& leftSide() { return left; }
+        pros::MotorGroup& rightSide() { return right; }
+        Bot(Chassis& chassis, const Drivetrain& drivetrain, BotSettings settings = {});
 
         Motion driveTo(float x, float y, DriveParams params = {});
         Motion turnTo(float heading);
@@ -149,6 +151,7 @@ class Bot {
         Chassis& chassis;
         pros::MotorGroup& left;
         pros::MotorGroup& right;
+        float trackWidth;
         std::deque<Motion::Spec> queue;
         pros::Mutex queueMutex;
         pros::Task* task = nullptr;

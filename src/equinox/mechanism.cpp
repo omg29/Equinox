@@ -12,6 +12,11 @@ std::vector<equinox::Mechanism*>& all() {
 
 int fires = 0;
 
+std::vector<equinox::Piston*>& pistons() {
+    static std::vector<equinox::Piston*> list;
+    return list;
+}
+
 bool stalled(pros::MotorGroup& motors) { return std::fabs(motors.get_actual_velocity()) < 5; }
 } // namespace
 
@@ -171,6 +176,8 @@ std::optional<std::int8_t> Mechanism::sensorPort() const {
 }
 
 void Mechanism::bind(pros::controller_digital_e_t forward, pros::controller_digital_e_t reverse, float step) {
+    claimButton(forward);
+    claimButton(reverse);
     auto held = std::make_shared<bool>(false);
     every([=, this]() {
         if (!pros::competition::is_disabled() && !pros::competition::is_autonomous()) {
@@ -306,12 +313,17 @@ float Intake::filter(float out) {
 Piston::Piston(char port, bool reversed, bool startExtended)
     : out(static_cast<std::uint8_t>(port), startExtended != reversed),
       reversed(reversed),
-      state(startExtended) {}
+      state(startExtended) {
+    name = std::string("piston_") + port;
+    pistons().push_back(this);
+}
 
 Piston::Piston(std::uint8_t expander, char port, bool reversed, bool startExtended)
     : out(pros::adi::ext_adi_port_pair_t {expander, port}, startExtended != reversed),
       reversed(reversed),
       state(startExtended) {
+    name = "piston_" + std::to_string(expander) + port;
+    pistons().push_back(this);
     // several pistons can share one expander
     for (const auto& d : deviceList())
         if (d.first == expander && d.second == pros::DeviceType::adi) return;
@@ -333,15 +345,12 @@ void Piston::pulse(std::uint32_t ms) {
 }
 
 void Piston::bind(pros::controller_digital_e_t button) {
-    when(
-        [button]() {
-            return !pros::competition::is_autonomous() &&
-                   pros::Controller(pros::E_CONTROLLER_MASTER).get_digital(button);
-        },
-        [this]() { toggle(); });
+    onPress(button, [this]() { toggle(); });
 }
 
 int Piston::fireCount() { return fires; }
+
+const std::vector<Piston*>& Piston::instances() { return pistons(); }
 
 // claw
 Claw::Claw(std::initializer_list<std::int8_t> ports, ClawSettings claw, MechanismSettings settings)

@@ -22,6 +22,10 @@ struct onStart {
         explicit onStart(std::function<void()> fn);
 };
 
+/** @brief remember that a button is used, so double bindings get reported */
+void claimButton(pros::controller_digital_e_t button);
+/** @brief buttons claimed more than once, empty if none */
+std::string buttonClashes();
 /** @brief run action when a master controller button is pressed in driver control */
 void onPress(pros::controller_digital_e_t button, std::function<void()> action);
 /** @brief start the shared task. Call first thing in initialize() */

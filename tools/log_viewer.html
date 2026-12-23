@@ -48,7 +48,7 @@ function problems() {
     $("ev").replaceChildren(...out.map(([i, text]) => {
         const li = document.createElement("li");
         li.textContent = (num(rows[i], "ms") / 1000).toFixed(2) + " s  " + text;
-        if (/TIMEOUT|LOST|HOT|LOW|failed|stall|jam|blocked/.test(text)) li.className = "bad";
+        if (/TIMEOUT|LOST|check ports|HOT|LOW|failed|stall|jam|blocked/.test(text)) li.className = "bad";
         li.onclick = () => { $("t").value = i; draw(); };
         return li;
     }));

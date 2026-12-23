@@ -12,7 +12,7 @@ Based on LemLib (MIT, see LICENSE). Not yet tested on a robot.
 1. Declare it in subsystems.hpp: `inline equinox::Intake intake({7});` and `inline equinox::Piston wing('C');`
 2. Make intake.hpp and intake.cpp, and put its setup in `equinox::onStart setup([] { ... });`
 
-That's it. Ports are checked and logged automatically. Use `equinox::Distance`, `equinox::Optical` and
+That's it. Ports are checked and logged automatically, and double-bound buttons are reported. Use `equinox::Distance`, `equinox::Optical` and
 `equinox::Rotation` for sensors so they get checked too. Pistons on the brain's own ADI ports can't be detected.
 
 ## Drive
@@ -41,7 +41,7 @@ Types: Lift/Arm, Intake, Claw, Flywheel, Flipper, Catapult, Piston, PTO.
 StartupCheck (automatic for declared ports), AutonSelector, Route (start from any section), Tuner.
 
 ## Logging
-`startLogging(bot, leftMotors, rightMotors);` writes /usd/run001.csv, run002.csv, ... Name mechanisms first
+`equinox::init` starts logging. It writes /usd/run001.csv, run002.csv, ... Name mechanisms first
 (`lift.name = "lift";`). Add your own notes with `equinox::logEvent("grabbed pin");`.
 Open a run in tools/log_viewer.html.
 

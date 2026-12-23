@@ -64,7 +64,26 @@ std::string equinox::takeEvents() {
 
 equinox::onStart::onStart(std::function<void()> fn) { setups().push_back(fn); }
 
+namespace {
+std::vector<int>& claimed() {
+    static std::vector<int> list;
+    return list;
+}
+
+std::string clashes;
+} // namespace
+
+void equinox::claimButton(pros::controller_digital_e_t button) {
+    static const char* const names[] = {"L1", "L2", "R1", "R2", "UP", "DOWN", "LEFT", "RIGHT", "X", "B", "Y", "A"};
+    for (int b : claimed())
+        if (b == button) clashes += std::string(names[button - pros::E_CONTROLLER_DIGITAL_L1]) + " ";
+    claimed().push_back(button);
+}
+
+std::string equinox::buttonClashes() { return clashes; }
+
 void equinox::onPress(pros::controller_digital_e_t button, std::function<void()> action) {
+    claimButton(button);
     when(
         [button]() {
             return !pros::competition::is_autonomous() && !pros::competition::is_disabled() &&

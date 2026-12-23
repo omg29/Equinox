@@ -26,22 +26,19 @@ ControllerSettings angularController(2, 0, 10, 3, 1, 100, 3, 500, 0);
 OdomSensors sensors(&vertical, nullptr, &horizontal, nullptr, &imu);
 Chassis chassis(drivetrain, linearController, angularController, sensors);
 
-Bot bot(chassis, leftMotors, rightMotors,
-        {.trackWidth = 12, .liftHeight = [] { return lift.position() / 700; }});
+Bot bot(chassis, drivetrain,
+        {.liftHeight = [] { return lift.position() / *lift.settings.maxPos; }});
 DistanceReset distanceReset(bot, wallSensors);
 
 AutonSelector selector;
 
 void initialize() {
-    equinox::start(); // runs every subsystem's setup
-    StartupCheck().run(); // checks every port you declared
-    chassis.calibrate();
+    equinox::init(chassis, bot); // subsystem setups, calibration, port check, logging
 
     bindEmergencyCancel(bot, pros::E_CONTROLLER_DIGITAL_B);
     selector.add("test", testAuton);
     selector.add("nothing", doNothing);
     selector.start();
-    startLogging(bot, leftMotors, rightMotors); // needs an SD card
 }
 
 void disabled() {}

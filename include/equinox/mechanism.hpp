@@ -153,6 +153,8 @@ class Piston {
         void bind(pros::controller_digital_e_t button);
         /** @brief total fires of all pistons, for estimating air use */
         static int fireCount();
+        static const std::vector<Piston*>& instances();
+        std::string name; // shows up in the log
     private:
         pros::adi::DigitalOut out;
         bool reversed, state;

@@ -111,5 +111,8 @@ class Tuner {
  * @brief record everything to the SD card as /usd/run001.csv, run002.csv...
  * Call after naming your mechanisms. Returns false if there is no card
  */
-bool startLogging(Bot& bot, pros::MotorGroup& left, pros::MotorGroup& right, std::uint32_t periodMs = 50);
+bool startLogging(Bot& bot, std::uint32_t periodMs = 50);
+
+/** @brief the usual initialize() in one call: subsystem setups, port check, calibration and logging */
+void init(Chassis& chassis, Bot& bot);
 } // namespace equinox

@@ -71,15 +71,22 @@ void Motion::wait() {
 }
 
 // bot
-Bot::Bot(Chassis& chassis, pros::MotorGroup& left, pros::MotorGroup& right, BotSettings settings)
+Bot::Bot(Chassis& chassis, const Drivetrain& drivetrain, BotSettings settings)
     : settings(settings),
       chassis(chassis),
-      left(left),
-      right(right) {
+      left(*drivetrain.leftMotors),
+      right(*drivetrain.rightMotors),
+      trackWidth(drivetrain.trackWidth) {
     onStart([this]() {
         for (int p : this->left.get_port_all()) registerDevice(p, pros::DeviceType::motor);
         for (int p : this->right.get_port_all()) registerDevice(p, pros::DeviceType::motor);
     });
+}
+
+std::vector<std::int8_t> Bot::motorPorts() const {
+    std::vector<std::int8_t> ports = left.get_port_all();
+    for (std::int8_t p : right.get_port_all()) ports.push_back(p);
+    return ports;
 }
 
 Motion Bot::driveTo(float x, float y, DriveParams params) {
@@ -280,7 +287,7 @@ void Bot::execute(Motion::Spec& s) {
         prevOut = out;
 
         if (isPivot) {
-            const float half = settings.trackWidth / 2;
+            const float half = trackWidth / 2;
             const float inner = out * (s.pivot.radius - half) / (s.pivot.radius + half);
             // clockwise is positive. Around a left point the wheels run the other way
             if (s.pivot.side == Side::RIGHT) tank(out, inner);
