@@ -6,7 +6,7 @@
 #include "pros/misc.hpp"
 
 void echo::Chassis::swingToPoint(float x, float y, DriveSide lockedSide, int timeout, SwingToPointParams params,
-                                   bool async) {
+                                 bool async) {
     params.minSpeed = fabs(params.minSpeed);
     this->requestMotionStart();
     // were all motions cancelled?
@@ -44,7 +44,8 @@ void echo::Chassis::swingToPoint(float x, float y, DriveSide lockedSide, int tim
     else this->drivetrain.rightMotors->set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
 
     // main loop
-    while (pros::competition::get_status() == compState && !timer.isDone() && !angularLargeExit.getExit() && !angularSmallExit.getExit() && this->motionRunning) {
+    while (pros::competition::get_status() == compState && !timer.isDone() && !angularLargeExit.getExit() &&
+           !angularSmallExit.getExit() && this->motionRunning) {
         // update variables
         Pose pose = getPose();
         pose.theta = (params.forwards) ? fmod(pose.theta, 360) : fmod(pose.theta - 180, 360);

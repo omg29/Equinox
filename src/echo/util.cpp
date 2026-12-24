@@ -32,9 +32,7 @@ float echo::avg(std::vector<float> values) {
     return sum / values.size();
 }
 
-float echo::ema(float current, float previous, float smooth) {
-    return (current * smooth) + (previous * (1 - smooth));
-}
+float echo::ema(float current, float previous, float smooth) { return (current * smooth) + (previous * (1 - smooth)); }
 
 float echo::getCurvature(Pose pose, Pose other) {
     // calculate whether the pose is on the left or right side of the circle

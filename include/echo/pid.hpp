@@ -68,7 +68,9 @@ class PID {
         }
 
         float getKP() const { return kP; }
+
         float getKI() const { return kI; }
+
         float getKD() const { return kD; }
     protected:
         // gains

@@ -66,8 +66,7 @@ void Localizer::update() {
         for (Particle& p : particles) {
             // distance along the beam to the first wall
             float expected = 1000;
-            if (std::fabs(rayX) > 0.01f)
-                expected = (std::copysign(settings.halfField, rayX) - p.x - offX) / rayX;
+            if (std::fabs(rayX) > 0.01f) expected = (std::copysign(settings.halfField, rayX) - p.x - offX) / rayX;
             if (std::fabs(rayY) > 0.01f)
                 expected = std::min(expected, (std::copysign(settings.halfField, rayY) - p.y - offY) / rayY);
             const float diff = (measured - expected) / settings.sensorNoise;

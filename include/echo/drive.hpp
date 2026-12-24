@@ -64,8 +64,9 @@ class Motion {
         /** @brief run action when the motion ends, even if it timed out. One per motion */
         Motion& then(std::function<void()> action);
         /**
-         * @brief end the motion once the robot has pushed against something for this long without its position changing.
-         * Until then it keeps pushing, which squares it up against the goal or wall. Off unless you turn it on
+         * @brief end the motion once the robot has pushed against something for this long without its position
+         * changing. Until then it keeps pushing, which squares it up against the goal or wall. Off unless you turn it
+         * on
          */
         Motion& collision(bool enabled, std::uint32_t ms = 300);
         /** @brief block until this motion is done */
@@ -73,7 +74,19 @@ class Motion {
     private:
         friend class Bot;
 
-        enum class Type { POINT, POSE, HEADING, FACE, PIVOT, UNTIL, SWING, SWING_FACE, PROFILE_DRIVE, PROFILE_TURN, FOLLOW };
+        enum class Type {
+            POINT,
+            POSE,
+            HEADING,
+            FACE,
+            PIVOT,
+            UNTIL,
+            SWING,
+            SWING_FACE,
+            PROFILE_DRIVE,
+            PROFILE_TURN,
+            FOLLOW
+        };
 
         struct Trigger {
                 enum class When { AFTER, BEFORE, TIME } when;
@@ -152,14 +165,17 @@ class Bot {
 
         /** @brief wait until the running motion has covered this many inches (degrees for turns), or has ended */
         void waitUntil(float distance);
+
         /** @brief true if collision() ended the last motion. Check it after waitUntilDone() */
         bool collided() const { return info.collided; }
+
         /** @brief wait until every motion is done */
         void waitUntilDone();
         /** @brief drop the running motion, its unfinished actions, and every motion already waiting to start */
         void cancel();
         /** @brief end only the running motion. The auton carries on with the next one */
         void endMotion();
+
         /** @brief mirror x and heading, so one auton works on both sides. getPose() is mirrored to match */
         void mirror(bool enabled) { mirrored = enabled; }
 
@@ -169,12 +185,15 @@ class Bot {
         void zero();
         /** @brief where the robot really is, from the field center. Needed once for distance resets */
         void setFieldPose(float x, float y, float heading);
+
         bool hasFieldPose() const { return linked; }
+
         Pose fieldPose();
         /** @brief correct the position using field coordinates. Your origin stays where it was */
         void correctFieldPosition(float x, float y);
         /** @brief where the robot is, in the same (maybe mirrored) coordinates you give to the motions */
         Pose getPose();
+
         /** @brief where the robot is, ignoring mirror(). Same as chassis.getPose() */
         Pose rawPose() { return chassis.getPose(); }
 
@@ -182,6 +201,7 @@ class Bot {
         void drive(pros::Controller& controller, const DriverProfile& profile = {});
 
         Stats stats() const { return info; }
+
         std::vector<std::int8_t> motorPorts() const;
 
         BotSettings settings; // can be changed mid-run
@@ -191,7 +211,9 @@ class Bot {
         friend class Motion;
         void begin(Motion::Spec& spec);
         void startMotion(const Motion::Spec& spec, std::uint8_t state, int seen);
+
         bool busy() const { return active || starting || ownRunning || chassis.isInMotion(); }
+
         void monitor(); // runs on the shared task while a motion is active
         void finish(const char* reason);
         void endEarly(const char* reason); // the robot is stuck

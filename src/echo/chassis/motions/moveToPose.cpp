@@ -87,8 +87,8 @@ void echo::Chassis::moveToPose(float x, float y, float theta, int timeout, MoveT
 
         // calculate error
         const float adjustedRobotTheta = params.forwards ? pose.theta : pose.theta + M_PI;
-        const float angularError =
-            close ? angleError(adjustedRobotTheta, target.theta, true) : angleError(adjustedRobotTheta, pose.angle(carrot), true);
+        const float angularError = close ? angleError(adjustedRobotTheta, target.theta, true)
+                                         : angleError(adjustedRobotTheta, pose.angle(carrot), true);
         float lateralError = pose.distance(carrot);
         // only use cos when settling
         // otherwise just multiply by the sign of cos

@@ -37,7 +37,7 @@ float echo::Pose::angle(echo::Pose other) const { return std::atan2(other.y - th
 
 echo::Pose echo::Pose::rotate(float angle) const {
     return echo::Pose(this->x * std::cos(angle) - this->y * std::sin(angle),
-                        this->x * std::sin(angle) + this->y * std::cos(angle), this->theta);
+                      this->x * std::sin(angle) + this->y * std::cos(angle), this->theta);
 }
 
 std::string echo::format_as(const echo::Pose& pose) {

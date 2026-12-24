@@ -36,7 +36,8 @@ void echo::Chassis::turnToHeading(float theta, int timeout, TurnToHeadingParams 
     angularPID.reset();
 
     // main loop
-    while (pros::competition::get_status() == compState && !timer.isDone() && !angularLargeExit.getExit() && !angularSmallExit.getExit() && this->motionRunning) {
+    while (pros::competition::get_status() == compState && !timer.isDone() && !angularLargeExit.getExit() &&
+           !angularSmallExit.getExit() && this->motionRunning) {
         // update variables
         Pose pose = getPose();
 

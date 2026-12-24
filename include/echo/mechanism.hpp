@@ -88,8 +88,10 @@ class Mechanism {
     protected:
         enum class Mode { IDLE, MANUAL, POSITION, TIMED, UNTIL, HOME };
         virtual void update();
+
         /** @brief lets a subclass change the output, e.g. antijam */
         virtual float filter(float power) { return power; }
+
         void output(float power);
         void start(Mode mode);
         /** @brief true if moving this way would pass a soft limit or enter an unsafe position */
@@ -127,14 +129,20 @@ struct IntakeSettings {
 class Intake : public Mechanism {
     public:
         Intake(std::initializer_list<std::int8_t> ports, IntakeSettings config = {});
+
         void intake() { move(127); }
+
         void outtake() { move(-127); }
+
         void hold();
         /** @brief intake until the sensor reads closer than mm */
         Mechanism& intakeUntilDetected(pros::Distance& distance, int mm);
+
         void antijam(bool enabled) { antijamOn = enabled; }
+
         /** @brief briefly reverse when the optical sensor sees a hue in this range */
         void colorSort(pros::Optical& optical, double minHue, double maxHue, std::uint32_t ejectMs = 200);
+
         void colorSortOff() { sorter = nullptr; }
     protected:
         float filter(float power) override;
@@ -154,11 +162,17 @@ class Piston {
         /** @brief on a 3-wire expander: smart port of the expander, then its ADI letter */
         Piston(std::uint8_t expander, char port, bool reversed = false, bool startExtended = false);
         void set(bool extended);
+
         void extend() { set(true); }
+
         void retract() { set(false); }
+
         void toggle() { set(!state); }
+
         void pulse(std::uint32_t ms);
+
         bool isExtended() const { return state; }
+
         void bind(pros::controller_digital_e_t button, pros::controller_id_e_t from = pros::E_CONTROLLER_MASTER);
         /** @brief total fires of all pistons, for estimating air use */
         static int fireCount();
@@ -182,10 +196,14 @@ class Claw : public Mechanism {
         Claw(std::initializer_list<std::int8_t> ports, ClawSettings claw = {}, MechanismSettings settings = {});
         void open();
         void close();
+
         void toggle() { closed ? open() : close(); }
+
         /** @brief close when something is in range. Won't re-close until it leaves and returns */
         void autoClamp(pros::Distance& distance);
+
         void autoClamp(bool enabled) { clampOn = enabled; }
+
         /** @brief true if the motor has bogged down on something while closing */
         bool hasGrabbed();
     private:
@@ -218,8 +236,11 @@ class Flipper : public Mechanism {
     public:
         using Mechanism::Mechanism;
         float flipAngle = 180;
+
         void flip() { moveTo(target + flipAngle); }
+
         void flipTo(float angle) { moveTo(angle); }
+
         void flipUntilColor(pros::Optical& optical, double minHue, double maxHue, int maxFlips = 3);
 };
 
@@ -261,6 +282,7 @@ class PTO {
 
         void engage();
         void disengage();
+
         bool engaged() const { return piston.isExtended(); }
     private:
         Piston& piston;

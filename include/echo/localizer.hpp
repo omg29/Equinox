@@ -19,7 +19,9 @@ class Localizer {
         Localizer(Bot& bot, std::vector<WallSensor> sensors, LocalizerSettings settings = {});
         /** @brief call bot.setFieldPose first */
         void start();
+
         void stop() { running = false; }
+
         float spread() const { return currentSpread; }
     private:
         struct Particle {

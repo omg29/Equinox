@@ -6,8 +6,7 @@
 #include "pros/motors.h"
 #include "pros/error.h"
 
-echo::TrackingWheel::TrackingWheel(pros::adi::Encoder* encoder, float wheelDiameter, float distance,
-                                     float gearRatio) {
+echo::TrackingWheel::TrackingWheel(pros::adi::Encoder* encoder, float wheelDiameter, float distance, float gearRatio) {
     this->encoder = encoder;
     this->diameter = wheelDiameter;
     this->distance = distance;

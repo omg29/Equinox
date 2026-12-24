@@ -49,8 +49,8 @@ std::vector<std::string> metrics(echo::Bot& bot) {
     const echo::Bot::Stats s = bot.stats();
     std::vector<std::string> lines;
     lines.push_back(format("x %.1f  y %.1f  heading %.1f", p.x, p.y, p.theta));
-    lines.push_back(format("battery %.0f%%  %.1fV", pros::c::battery_get_capacity(),
-                           pros::c::battery_get_voltage() / 1000.0));
+    lines.push_back(
+        format("battery %.0f%%  %.1fV", pros::c::battery_get_capacity(), pros::c::battery_get_voltage() / 1000.0));
     lines.push_back(format("motion %d %s  error %.1f", s.motion, s.running ? "running" : "idle", s.error));
     lines.push_back(format("drive cmd L %.0f  R %.0f", s.leftPower, s.rightPower));
     for (const auto& [port, type] : echo::deviceList()) {

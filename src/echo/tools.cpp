@@ -97,7 +97,8 @@ void Sequence::run() {
 }
 
 void Sequence::bind(pros::controller_digital_e_t button, pros::controller_id_e_t from) {
-    onPress(button, [this]() { run(); }, from);
+    onPress(
+        button, [this]() { run(); }, from);
 }
 
 void Sequence::cancel() { generation++; }

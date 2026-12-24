@@ -36,7 +36,8 @@ void echo::Chassis::turnToPoint(float x, float y, int timeout, TurnToPointParams
     angularPID.reset();
 
     // main loop
-    while (pros::competition::get_status() == compState && !timer.isDone() && !angularLargeExit.getExit() && !angularSmallExit.getExit() && this->motionRunning) {
+    while (pros::competition::get_status() == compState && !timer.isDone() && !angularLargeExit.getExit() &&
+           !angularSmallExit.getExit() && this->motionRunning) {
         // update variables
         Pose pose = getPose();
         pose.theta = (params.forwards) ? fmod(pose.theta, 360) : fmod(pose.theta - 180, 360);

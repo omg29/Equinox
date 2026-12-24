@@ -389,7 +389,8 @@ void Piston::pulse(std::uint32_t ms) {
 }
 
 void Piston::bind(pros::controller_digital_e_t button, pros::controller_id_e_t from) {
-    onPress(button, [this]() { toggle(); }, from);
+    onPress(
+        button, [this]() { toggle(); }, from);
 }
 
 int Piston::fireCount() { return fires; }

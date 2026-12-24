@@ -928,7 +928,6 @@ class Chassis {
             left *= speedCap / top;
             right *= speedCap / top;
         }
-
     protected:
         void requestMotionStart();
         /**

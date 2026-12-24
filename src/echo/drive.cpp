@@ -12,6 +12,7 @@ namespace {
 constexpr float REF_MV = 11500; // same output on a full or half empty battery
 
 float degError(float target, float current) { return std::remainder(target - current, 360.0f); }
+
 echo::AngularDirection flip(echo::AngularDirection direction) {
     using echo::AngularDirection;
     if (direction == AngularDirection::CW_CLOCKWISE) return AngularDirection::CCW_COUNTERCLOCKWISE;
@@ -87,7 +88,8 @@ Bot::Bot(Chassis& chassis, const Drivetrain& drivetrain, BotSettings settings)
         // what autotune found last time
         for (bool turning : {true, false}) {
             PID& pid = turning ? this->chassis.angularPID : this->chassis.lateralPID;
-            const auto gains = savedGains(turning ? "turn gains" : "drive gains", {pid.getKP(), pid.getKI(), pid.getKD()});
+            const auto gains =
+                savedGains(turning ? "turn gains" : "drive gains", {pid.getKP(), pid.getKI(), pid.getKD()});
             pid.setGains(gains[0], gains[1], gains[2]);
         }
     });
@@ -227,6 +229,7 @@ Motion Bot::follow(const asset& path, float lookahead, int timeout, bool forward
     s.type = Motion::Type::FOLLOW;
     s.timeout = timeout;
     s.start = [=, this, mirror = mirrored]() { chassis.follow(path, lookahead, timeout, forwards, true, mirror); };
+
     // how much of the path is left, so slowBefore and before work
     struct Point {
             float x, y, left;
@@ -283,9 +286,9 @@ void Bot::startMotion(const Motion::Spec& spec, std::uint8_t state, int seen) {
         pros::Controller master(pros::E_CONTROLLER_MASTER);
         while (!stale() && !master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_A)) pros::delay(20);
     }
-    static const char* const names[] = {"moveToPoint",    "moveToPose",     "turnToHeading", "turnToPoint",
-                                        "pivot",          "driveUntil",     "swingToHeading", "swingToPoint",
-                                        "profileDrive",   "profileTurn",    "follow"};
+    static const char* const names[] = {"moveToPoint",  "moveToPose",  "turnToHeading",  "turnToPoint",
+                                        "pivot",        "driveUntil",  "swingToHeading", "swingToPoint",
+                                        "profileDrive", "profileTurn", "follow"};
     {
         std::lock_guard<pros::RecursiveMutex> lock(mutex);
         if (stale()) {
@@ -351,8 +354,8 @@ void Bot::monitor() {
     if (type == Type::HEADING || type == Type::PIVOT || type == Type::SWING || type == Type::PROFILE_TURN)
         remaining = turnLeft(current.heading, pose.theta);
     if (type == Type::FACE || type == Type::SWING_FACE)
-        remaining = turnLeft(std::atan2(current.x - pose.x, current.y - pose.y) * 180 / M_PI + (current.forwards ? 0 : 180),
-                             pose.theta);
+        remaining = turnLeft(
+            std::atan2(current.x - pose.x, current.y - pose.y) * 180 / M_PI + (current.forwards ? 0 : 180), pose.theta);
     if (current.distanceLeft) remaining = std::max(0.0f, current.distanceLeft());
     if (type == Type::PROFILE_DRIVE) remaining = std::max(0.0f, std::fabs(current.speed) - traveled);
     info.error = remaining;
@@ -385,8 +388,8 @@ void Bot::monitor() {
     if (current.collision > 0) {
         // less power than this is only settling on the target, or not enough to move the robot
         const bool pushing = std::max(std::fabs(info.leftPower), std::fabs(info.rightPower)) >= 20;
-        const bool moved = std::hypot(pose.x - pushPose.x, pose.y - pushPose.y) > 0.5f ||
-                           std::fabs(pose.theta - pushPose.theta) > 2;
+        const bool moved =
+            std::hypot(pose.x - pushPose.x, pose.y - pushPose.y) > 0.5f || std::fabs(pose.theta - pushPose.theta) > 2;
         if (!pushing || moved || pushStart == 0) {
             pushStart = pros::millis();
             pushPose = pose;
@@ -585,8 +588,7 @@ void Bot::runOwn() {
         float out = isPivot ? angular.update(error) : current.speed;
         out = std::clamp(out, -chassis.speedCap, chassis.speedCap);
         float accel = settings.accel;
-        if (settings.liftHeight)
-            accel += (settings.tippyAccel - accel) * std::clamp(settings.liftHeight(), 0.0f, 1.0f);
+        if (settings.liftHeight) accel += (settings.tippyAccel - accel) * std::clamp(settings.liftHeight(), 0.0f, 1.0f);
         if (std::fabs(out) > std::fabs(prevOut)) out = std::clamp(out, prevOut - accel, prevOut + accel);
         prevOut = out;
         if (isPivot) {

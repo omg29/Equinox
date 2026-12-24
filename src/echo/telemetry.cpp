@@ -50,21 +50,22 @@ struct Column {
 };
 
 void controllerColumns(std::vector<Column>& columns, pros::controller_id_e_t id, const std::string& c) {
-    columns.push_back({"," + c + "_lx," + c + "_ly," + c + "_rx," + c + "_ry," + c + "_buttons", [id](std::string& row) {
-                           if (pros::c::controller_is_connected(id) != 1) {
-                               row += ",,,,,";
-                               return;
-                           }
-                           for (auto stick : {pros::E_CONTROLLER_ANALOG_LEFT_X, pros::E_CONTROLLER_ANALOG_LEFT_Y,
-                                              pros::E_CONTROLLER_ANALOG_RIGHT_X, pros::E_CONTROLLER_ANALOG_RIGHT_Y})
-                               put(row, pros::c::controller_get_analog(id, stick));
-                           // one bit per button, L1 first and A last
-                           int buttons = 0;
-                           for (int b = pros::E_CONTROLLER_DIGITAL_L1; b <= pros::E_CONTROLLER_DIGITAL_A; b++)
-                               if (pros::c::controller_get_digital(id, static_cast<pros::controller_digital_e_t>(b)) == 1)
-                                   buttons |= 1 << (b - pros::E_CONTROLLER_DIGITAL_L1);
-                           put(row, buttons);
-                       }});
+    columns.push_back(
+        {"," + c + "_lx," + c + "_ly," + c + "_rx," + c + "_ry," + c + "_buttons", [id](std::string& row) {
+             if (pros::c::controller_is_connected(id) != 1) {
+                 row += ",,,,,";
+                 return;
+             }
+             for (auto stick : {pros::E_CONTROLLER_ANALOG_LEFT_X, pros::E_CONTROLLER_ANALOG_LEFT_Y,
+                                pros::E_CONTROLLER_ANALOG_RIGHT_X, pros::E_CONTROLLER_ANALOG_RIGHT_Y})
+                 put(row, pros::c::controller_get_analog(id, stick));
+             // one bit per button, L1 first and A last
+             int buttons = 0;
+             for (int b = pros::E_CONTROLLER_DIGITAL_L1; b <= pros::E_CONTROLLER_DIGITAL_A; b++)
+                 if (pros::c::controller_get_digital(id, static_cast<pros::controller_digital_e_t>(b)) == 1)
+                     buttons |= 1 << (b - pros::E_CONTROLLER_DIGITAL_L1);
+             put(row, buttons);
+         }});
 }
 
 void deviceColumns(std::vector<Column>& columns) {
@@ -75,12 +76,13 @@ void deviceColumns(std::vector<Column>& columns) {
         const int p = port;
         switch (type) {
             case pros::DeviceType::motor:
-                columns.push_back({",m" + n + "_rpm,m" + n + "_ma,m" + n + "_temp,m" + n + "_mv", [p](std::string& row) {
-                                       put(row, pros::c::motor_get_actual_velocity(p));
-                                       put(row, pros::c::motor_get_current_draw(p));
-                                       put(row, pros::c::motor_get_temperature(p));
-                                       put(row, pros::c::motor_get_voltage(p));
-                                   }});
+                columns.push_back(
+                    {",m" + n + "_rpm,m" + n + "_ma,m" + n + "_temp,m" + n + "_mv", [p](std::string& row) {
+                         put(row, pros::c::motor_get_actual_velocity(p));
+                         put(row, pros::c::motor_get_current_draw(p));
+                         put(row, pros::c::motor_get_temperature(p));
+                         put(row, pros::c::motor_get_voltage(p));
+                     }});
                 break;
             case pros::DeviceType::distance:
                 columns.push_back({",dist" + n + "_mm,dist" + n + "_conf", [p](std::string& row) {
@@ -154,16 +156,16 @@ std::vector<Column> allColumns(echo::Bot& bot) {
     controllerColumns(columns, pros::E_CONTROLLER_PARTNER, "c2");
     for (Mechanism* m : Mechanism::instances()) {
         const std::string n = "," + clean(m->name);
-        columns.push_back({n + "_pos" + n + "_target" + n + "_cmd" + n + "_mode" + n + "_ma" + n + "_temp",
-                           [m](std::string& row) {
-                               const Mechanism::Stats s = m->stats();
-                               put(row, s.position, 1);
-                               put(row, s.target, 1);
-                               put(row, s.output);
-                               put(row, s.mode);
-                               put(row, s.current);
-                               put(row, s.temp);
-                           }});
+        columns.push_back(
+            {n + "_pos" + n + "_target" + n + "_cmd" + n + "_mode" + n + "_ma" + n + "_temp", [m](std::string& row) {
+                 const Mechanism::Stats s = m->stats();
+                 put(row, s.position, 1);
+                 put(row, s.target, 1);
+                 put(row, s.output);
+                 put(row, s.mode);
+                 put(row, s.current);
+                 put(row, s.temp);
+             }});
     }
     for (Piston* p : Piston::instances())
         columns.push_back({"," + clean(p->name), [p](std::string& row) { put(row, p->isExtended()); }});
@@ -180,7 +182,8 @@ void watchPorts(std::vector<bool>& gone) {
     gone.resize(list.size());
     for (std::size_t i = 0; i < list.size(); i++) {
         const bool now = pros::Device::get_plugged_type(list[i].first) != list[i].second;
-        if (!first && now != gone[i]) echo::logEvent("port " + std::to_string(list[i].first) + (now ? " LOST" : " back"));
+        if (!first && now != gone[i])
+            echo::logEvent("port " + std::to_string(list[i].first) + (now ? " LOST" : " back"));
         gone[i] = now;
     }
 }
@@ -210,8 +213,8 @@ std::string RobotModel::json() const {
         std::snprintf(text, sizeof(text), "%.4g", std::isfinite(value) ? value : 0.0f);
         return std::string(text);
     };
-    std::string out = "{\"echo\":1,\"body\":[" + number(size[0]) + "," + number(size[1]) + "," + number(size[2]) +
-                      "],\"parts\":[";
+    std::string out =
+        "{\"echo\":1,\"body\":[" + number(size[0]) + "," + number(size[1]) + "," + number(size[2]) + "],\"parts\":[";
     std::string separator;
     for (const Part& p : parts) {
         const std::string name = clean(p.mechanism ? p.mechanism->name : p.piston->name);
@@ -232,9 +235,9 @@ std::string RobotModel::json() const {
         if (modelled(m)) continue;
         const bool spins = dynamic_cast<Intake*>(m) || dynamic_cast<Flywheel*>(m);
         out += separator + "{\"id\":\"" + clean(m->name) + "\",\"piston\":false,\"kind\":\"" +
-               (spins                      ? "roller"
+               (spins                    ? "roller"
                 : dynamic_cast<Claw*>(m) ? "claw"
-                                           : "arm") +
+                                         : "arm") +
                "\"}";
         separator = ",";
     }

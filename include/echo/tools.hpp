@@ -66,6 +66,7 @@ class StartupCheck {
 class AutonSelector {
     public:
         std::string selected() const { return routes.empty() ? "none" : routes[index].first; }
+
         /** @brief 1 = next route, -1 = previous */
         void step(int direction);
         void add(const std::string& name, std::function<void()> route);

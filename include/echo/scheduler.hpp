@@ -9,7 +9,9 @@ namespace echo {
 /** @brief unit suffixes: 12_in, 800_ms */
 inline namespace literals {
 constexpr float operator""_in(long double v) { return static_cast<float>(v); }
+
 constexpr float operator""_in(unsigned long long v) { return static_cast<float>(v); }
+
 constexpr std::uint32_t operator""_ms(unsigned long long v) { return static_cast<std::uint32_t>(v); }
 } // namespace literals
 
@@ -17,6 +19,7 @@ constexpr std::uint32_t operator""_ms(unsigned long long v) { return static_cast
 void logEvent(const std::string& text);
 /** @brief take every note waiting to be written */
 std::string takeEvents();
+
 /** @brief run fn once, when echo::start() is called. Use it for subsystem setup */
 struct onStart {
         explicit onStart(std::function<void()> fn);

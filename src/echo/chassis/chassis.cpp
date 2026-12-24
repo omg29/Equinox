@@ -11,7 +11,7 @@
 #include "pros/rtos.hpp"
 
 echo::OdomSensors::OdomSensors(TrackingWheel* vertical1, TrackingWheel* vertical2, TrackingWheel* horizontal1,
-                                 TrackingWheel* horizontal2, pros::Imu* imu)
+                               TrackingWheel* horizontal2, pros::Imu* imu)
     : vertical1(vertical1),
       vertical2(vertical2),
       horizontal1(horizontal1),
@@ -19,7 +19,7 @@ echo::OdomSensors::OdomSensors(TrackingWheel* vertical1, TrackingWheel* vertical
       imu(imu) {}
 
 echo::Drivetrain::Drivetrain(pros::MotorGroup* leftMotors, pros::MotorGroup* rightMotors, float trackWidth,
-                               float wheelDiameter, float rpm, float horizontalDrift)
+                             float wheelDiameter, float rpm, float horizontalDrift)
     : leftMotors(leftMotors),
       rightMotors(rightMotors),
       trackWidth(trackWidth),
@@ -28,7 +28,7 @@ echo::Drivetrain::Drivetrain(pros::MotorGroup* leftMotors, pros::MotorGroup* rig
       horizontalDrift(horizontalDrift) {}
 
 echo::Chassis::Chassis(Drivetrain drivetrain, ControllerSettings linearSettings, ControllerSettings angularSettings,
-                         OdomSensors sensors, DriveCurve* throttleCurve, DriveCurve* steerCurve)
+                       OdomSensors sensors, DriveCurve* throttleCurve, DriveCurve* steerCurve)
     : drivetrain(drivetrain),
       lateralSettings(linearSettings),
       angularSettings(angularSettings),
@@ -81,10 +81,10 @@ void echo::Chassis::calibrate(bool calibrateImu) {
     // initialize odom
     if (sensors.vertical1 == nullptr)
         sensors.vertical1 = new echo::TrackingWheel(drivetrain.leftMotors, drivetrain.wheelDiameter,
-                                                      -(drivetrain.trackWidth / 2), drivetrain.rpm);
+                                                    -(drivetrain.trackWidth / 2), drivetrain.rpm);
     if (sensors.vertical2 == nullptr)
         sensors.vertical2 = new echo::TrackingWheel(drivetrain.rightMotors, drivetrain.wheelDiameter,
-                                                      drivetrain.trackWidth / 2, drivetrain.rpm);
+                                                    drivetrain.trackWidth / 2, drivetrain.rpm);
     sensors.vertical1->reset();
     sensors.vertical2->reset();
     if (sensors.horizontal1 != nullptr) sensors.horizontal1->reset();

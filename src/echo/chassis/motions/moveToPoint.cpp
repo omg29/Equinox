@@ -42,8 +42,8 @@ void echo::Chassis::moveToPoint(float x, float y, int timeout, MoveToPointParams
     target.theta = lastPose.angle(target);
 
     // main loop
-    while (pros::competition::get_status() == compState && !timer.isDone() && ((!lateralSmallExit.getExit() && !lateralLargeExit.getExit()) || !close) &&
-           this->motionRunning) {
+    while (pros::competition::get_status() == compState && !timer.isDone() &&
+           ((!lateralSmallExit.getExit() && !lateralLargeExit.getExit()) || !close) && this->motionRunning) {
         // update position
         const Pose pose = getPose(true, true);
 

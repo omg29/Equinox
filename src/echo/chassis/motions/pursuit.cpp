@@ -82,7 +82,7 @@ std::vector<echo::Pose> echo::readPath(const asset& path) {
         // check if the line was read correctly
         if (pointInput.size() != 3) {
             echo::infoSink()->error("Failed to read path file! Are you using the right format? Raw line: {}",
-                                      stringToHex(line));
+                                    stringToHex(line));
             break;
         }
         echo::Pose pathPoint(0, 0);
@@ -164,7 +164,7 @@ float circleIntersect(echo::Pose p1, echo::Pose p2, echo::Pose pose, float looka
  * @param lookaheadDist - the lookahead distance of the algorithm
  */
 echo::Pose lookaheadPoint(echo::Pose lastLookahead, echo::Pose pose, const std::vector<echo::Pose>& path, int closest,
-                            float lookaheadDist) {
+                          float lookaheadDist) {
     // optimizations applied:
     // only consider intersections that have an index greater than or equal to the point closest
     // to the robot
