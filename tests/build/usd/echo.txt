@@ -1,0 +1,5 @@
+auton	skills
+other	kept
+tuner edited	4 |9 
+tuner same	2 |4 
+turn gains	2 0 14 |2.5999999 0 9.79999924 
