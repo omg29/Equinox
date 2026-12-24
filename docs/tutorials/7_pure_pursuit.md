@@ -1,7 +1,7 @@
 # 7 - Pure Pursuit
 
 ```{tip}
-View the [example project](https://github.com/LemLib/LemLib/blob/stable/src/main.cpp) if you need more context for setup
+View the [example project](https://github.com/omg29/Echo-Lib/blob/master/src/main.cpp) if you need more context for setup
 ```
 
 ## Introduction
@@ -44,7 +44,7 @@ Path.jerryio saves paths as .txt files. You can upload this file to your robot, 
 
 To upload the path, all you need to do is save the .txt file to the `static` folder in your project. To do this, click `Ctrl + S` on Windows, or `⌘ + S` on Mac, then browse to the `static` folder and select it. Now if you hit save, it will automatically save to the file in your `static` folder.
 
-Almost there! Now we just need to tell the robot to follow the path. We can do this through the `lemlib::Chassis::follow` function. Below is an example of how to use it:
+Almost there! Now we just need to tell the robot to follow the path. We can do this through the `echo::Chassis::follow` function. Below is an example of how to use it:
 ```cpp
 // path file name is "example.txt".
 // "." is replaced with "_" to overcome c++ limitations
@@ -63,6 +63,9 @@ void autonomous() {
 ```
 
 In the above example, the robot reads the path in "example.txt", has a timeout of 2000 milliseconds, and a lookahead distance of 15 inches. After it finishes following the path, it will read the path in "example2.txt" and follow it. The robot will be going backwards this time, so the last parameter is set to false.
+
+With `Bot`, use `bot.follow` with the same arguments. It also takes `.after()`, `.before()`, `.slowBefore()`, `.slowAfter()` and
+`.collision()`, like every other motion.
 
 ```{attention}
 The position of the robot when it starts following the path is critical. It does not need to be very close, but it is easy to accidentally make the robot start at the end of the path than at the start of the path. You can identify the end of the path with the checkered flag at the end of the path. If you do make this mistake, it will seem that the robot is barely moving, not moving where its supposed to, or even not moving at all. 

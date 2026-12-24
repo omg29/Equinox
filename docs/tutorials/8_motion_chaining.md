@@ -1,7 +1,7 @@
 # 8 - Motion Chaining
 
 ```{tip}
-View the [example project](https://github.com/LemLib/LemLib/blob/stable/src/main.cpp) if you need more context for setup
+View the [example project](https://github.com/omg29/Echo-Lib/blob/master/src/main.cpp) if you need more context for setup
 ```
 
 ## Introduction
@@ -51,7 +51,7 @@ Once the error is below `earlyExitRange`, the motion will automatically exit and
 ```cpp
 void intakeBall() {
     chassis.setPose(0, 0, 0);
-    lemlib::Pose intakeBallTarget(0, 24);
+    echo::Pose intakeBallTarget(0, 24);
 
     // spin intake
     intake();
@@ -138,4 +138,9 @@ chassis.swingToHeading(
 
 // now we can move the chassis to the desired point
 chassis.moveToPose(120, 10, 0, 1000);
+```
+
+```{tip}
+To slow down near the target, move a mechanism on the way, or stop at a wall, use `bot` instead of `chassis`. See
+[Motion Extras](./10_motion_extras.md).
 ```

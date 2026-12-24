@@ -2,38 +2,38 @@
 
 ## Timer
 
-```{doxygenclass} lemlib::Timer
+```{doxygenclass} echo::Timer
 :members:
 ```
 
 ## PID
 
-```{doxygenclass} lemlib::PID
+```{doxygenclass} echo::PID
 :members:
 ```
 
 ## Misc
 
-```{doxygenfunction} lemlib::slew
+```{doxygenfunction} echo::slew
 ```
 
-```{doxygenfunction} lemlib::radToDeg
+```{doxygenfunction} echo::radToDeg
 ```
 
-```{doxygenfunction} lemlib::degToRad
+```{doxygenfunction} echo::degToRad
 ```
 
-```{doxygenfunction} lemlib::sanitizeAngle
+```{doxygenfunction} echo::sanitizeAngle
 ```
 
-```{doxygenfunction} lemlib::angleError
+```{doxygenfunction} echo::angleError
 ```
 
-```{doxygenfunction} lemlib::avg
+```{doxygenfunction} echo::avg
 ```
 
-```{doxygenfunction} lemlib::ema
+```{doxygenfunction} echo::ema
 ```
 
-```{doxygenfunction} lemlib::getCurvature
+```{doxygenfunction} echo::getCurvature
 ```

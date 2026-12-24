@@ -2,67 +2,67 @@
 
 ## Chassis
 
-```{doxygenclass} lemlib::Chassis
+```{doxygenclass} echo::Chassis
 :members:
 ```
 
 ## Movement Options
 
-```{doxygenstruct} lemlib::TurnToPointParams
+```{doxygenstruct} echo::TurnToPointParams
 :members:
 ```
 
-```{doxygenstruct} lemlib::TurnToHeadingParams
+```{doxygenstruct} echo::TurnToHeadingParams
 :members:
 ```
 
-```{doxygenstruct} lemlib::SwingToPointParams
+```{doxygenstruct} echo::SwingToPointParams
 :members:
 ```
 
-```{doxygenstruct} lemlib::SwingToHeadingParams
+```{doxygenstruct} echo::SwingToHeadingParams
 :members:
 ```
 
-```{doxygenstruct} lemlib::MoveToPoseParams
+```{doxygenstruct} echo::MoveToPoseParams
 :members:
 ```
 
-```{doxygenstruct} lemlib::MoveToPointParams
+```{doxygenstruct} echo::MoveToPointParams
 :members:
 ```
 
 ## Builder Classes
 
-```{doxygenclass} lemlib::TrackingWheel
+```{doxygenclass} echo::TrackingWheel
 :members:
 ```
 
-```{doxygenclass} lemlib::OdomSensors
+```{doxygenclass} echo::OdomSensors
 :members:
 ```
 
-```{doxygennamespace} lemlib::Omniwheel
+```{doxygennamespace} echo::Omniwheel
 ```
 
-```{doxygenclass} lemlib::Drivetrain
+```{doxygenclass} echo::Drivetrain
 :members:
 ```
 
-```{doxygenclass} lemlib::ControllerSettings
+```{doxygenclass} echo::ControllerSettings
 :members:
 ```
 
 <!--TODO: figure out whether this should be documented or not-->
 
-```{doxygenclass} lemlib::ExitCondition
+```{doxygenclass} echo::ExitCondition
 :members:
 ```
 
-```{doxygenclass} lemlib::DriveCurve
+```{doxygenclass} echo::DriveCurve
 :members:
 ```
 
-```{doxygenclass} lemlib::ExpoDriveCurve
+```{doxygenclass} echo::ExpoDriveCurve
 :members:
 ```

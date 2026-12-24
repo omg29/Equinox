@@ -2,18 +2,18 @@
 
 ## General
 
-```{doxygenfunction} lemlib::update
+```{doxygenfunction} echo::update
 ```
 
-```{doxygenfunction} lemlib::init
+```{doxygenfunction} echo::init
 ```
 
 
 ## Pose
 
-```{doxygenclass} lemlib::Pose
+```{doxygenclass} echo::Pose
 :members:
 ```
 
-```{doxygenfunction} lemlib::format_as
+```{doxygenfunction} echo::format_as
 ```

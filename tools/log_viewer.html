@@ -1,67 +1,677 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
-<title>Equinox log viewer</title>
-<style>body{font:14px sans-serif;max-width:900px;margin:auto;padding:12px}canvas{max-width:100%;border:1px solid #888}
-li{cursor:pointer}.bad{color:#c00}</style>
-<p>Open a run file from the SD card: <input type="file" id="f" accept=".csv"></p>
-<h3>Problems and events (click one to jump there)</h3><ul id="ev"></ul>
-<p>Time <input type="range" id="t" min="0" value="0" style="width:70%"> <span id="ts"></span></p>
-<canvas id="field" width="600" height="600"></canvas>
-<p>Graph <select id="col"></select></p>
-<canvas id="graph" width="880" height="220"></canvas>
-<pre id="row"></pre>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo run viewer</title>
+<style>
+:root {
+    color-scheme: light;
+    --page: #f3f4f2; --panel: #ffffff; --line: #d9dbd6; --ink: #191919; --soft: #666666;
+    --blue: #257de0; --orange: #f47230; --bad: #dc3c3d; --floor: #c9ccc6; --tile: #bfc3bc; --sky: #e6e9e6;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+        --page: #101110; --panel: #191919; --line: #333533; --ink: #efefef; --soft: #9c9c9c;
+        --blue: #338ced; --orange: #e76624; --bad: #eb6263; --floor: #3a3d3a; --tile: #323532; --sky: #161817;
+    }
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 380px;
+    background: var(--page); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+header { grid-column: 1 / 3; display: flex; gap: 10px; align-items: center; padding: 8px 12px; flex-wrap: wrap;
+    background: var(--panel); border-bottom: 1px solid var(--line); }
+header b { font-size: 15px; }
+#file { color: var(--soft); flex: 1; min-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button, select, input[type=number] { font: inherit; color: inherit; background: var(--page); border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 10px; }
+button { cursor: pointer; }
+button[aria-pressed=true], [role=tab][aria-selected=true] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+#stage { position: relative; min-height: 0; min-width: 0; }
+#gl { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#cams { position: absolute; top: 10px; left: 10px; display: flex; gap: 4px; }
+#pads { position: absolute; bottom: 10px; left: 10px; display: flex; gap: 10px; pointer-events: none; }
+.pad { background: color-mix(in srgb, var(--panel) 85%, transparent); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.pad div { font-size: 11px; color: var(--soft); }
+#empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 8px; pointer-events: none; }
+#empty p { margin: 0; color: var(--soft); }
+#empty strong { font-size: 20px; }
+#side { border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+#tabs { display: flex; gap: 4px; padding: 8px; border-bottom: 1px solid var(--line); }
+#side section { overflow: auto; padding: 10px 12px; flex: 1; }
+h3 { margin: 14px 0 4px; font-size: 12px; font-weight: 600; color: var(--soft); }
+h3:first-child { margin-top: 0; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+td, th { text-align: right; padding: 2px 4px; font-weight: 400; white-space: nowrap; }
+th { color: var(--soft); font-size: 12px; }
+td:first-child, th:first-child { text-align: left; }
+tr + tr td { border-top: 1px solid var(--line); }
+.hot { color: var(--bad); font-weight: 600; }
+#events button { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 4px; border-radius: 4px; }
+#events button:hover { background: var(--page); }
+#events time { color: var(--soft); min-width: 52px; font-variant-numeric: tabular-nums; }
+#events .now { box-shadow: inset 3px 0 var(--blue); }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 10px; padding: 8px; display: grid;
+    grid-template-columns: repeat(4, 1fr); gap: 6px; }
+fieldset label { font-size: 11px; color: var(--soft); min-width: 0; }
+fieldset input, fieldset select { width: 100%; padding: 3px 5px; color: var(--ink); }
+legend { font-weight: 600; padding: 0 4px; }
+.note { color: var(--soft); margin: 0 0 10px; }
+footer { grid-column: 1 / 3; background: var(--panel); border-top: 1px solid var(--line); padding: 8px 12px; }
+#transport { display: flex; gap: 8px; align-items: center; }
+#play { min-width: 70px; }
+#clock { font-variant-numeric: tabular-nums; min-width: 105px; }
+#time { flex: 1; height: 34px; min-width: 0; cursor: pointer; border-radius: 4px; }
+#graphs { display: flex; gap: 14px; margin-top: 8px; }
+.graph { flex: 1; min-width: 0; position: relative; }
+.graph canvas { width: 100%; height: 92px; display: block; cursor: crosshair; }
+.graph .top { display: flex; gap: 8px; align-items: center; font-size: 12px; min-height: 26px; }
+.graph select { max-width: 190px; padding: 1px 4px; }
+.key { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 4px; }
+@media (max-width: 900px) {
+    body { height: auto; grid-template: auto 60vh auto auto / minmax(0, 1fr); }
+    header, footer, #stage, #side { grid-column: 1; }
+    footer { grid-row: 3; } #side { grid-row: 4; border-left: 0; }
+    #graphs { flex-direction: column; } #transport { flex-wrap: wrap; } #time { flex-basis: 100%; }
+}
+</style>
+<header>
+    <b>Echo run viewer</b>
+    <button id="open">Open a run</button><input type="file" id="pick" accept=".csv" hidden>
+    <span id="file">No run open</span>
+    <span id="startAt">Start on the field:
+        x <input type="number" id="sx" value="0" style="width:66px"> y <input type="number" id="sy" value="0" style="width:66px">
+        heading <input type="number" id="sh" value="0" style="width:66px"></span>
+</header>
+<main id="stage">
+    <canvas id="gl" aria-label="3D replay of the robot"></canvas>
+    <div id="cams" role="group" aria-label="Camera">
+        <button data-cam="field" aria-pressed="true">Field</button><button data-cam="follow" aria-pressed="false">Follow</button>
+        <button data-cam="behind" aria-pressed="false">Behind</button><button data-cam="top" aria-pressed="false">Top</button>
+    </div>
+    <div id="pads"></div>
+    <div id="empty"><strong>Drop a run file here</strong><p>They are on the SD card, named run001.csv and up.</p>
+        <p>No runs yet? Try sample_run.csv, next to this page.</p></div>
+</main>
+<aside id="side">
+    <div id="tabs" role="tablist"></div>
+    <section id="now" role="tabpanel"></section><section id="events" role="tabpanel"></section>
+    <section id="all" role="tabpanel"></section><section id="robot" role="tabpanel"></section>
+</aside>
+<footer>
+    <div id="transport">
+        <button id="play">Play</button>
+        <select id="rate" aria-label="Playback speed"><option value=".25">0.25x</option><option value=".5">0.5x</option>
+            <option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select>
+        <span id="clock">0.00 / 0.00 s</span>
+        <canvas id="time" tabindex="0" role="slider" aria-label="Time" aria-valuemin="0"></canvas>
+    </div>
+    <div id="graphs"></div>
+</footer>
 <script>
-const $ = id => document.getElementById(id), half = 70.2;
-let head = [], rows = [];
-const num = (r, name) => +r[head.indexOf(name)];
-function draw() {
-    const i = +$("t").value, f = $("field").getContext("2d"), g = $("graph").getContext("2d");
-    const px = x => (x + half) / (2 * half) * 600, py = y => (half - y) / (2 * half) * 600;
-    f.clearRect(0, 0, 600, 600);
-    f.strokeStyle = "#ccc";
-    for (let k = 1; k < 6; k++) { f.strokeRect(k * 100, 0, 0, 600); f.strokeRect(0, k * 100, 600, 0); }
-    f.strokeStyle = "#36c"; f.beginPath();
-    rows.forEach((r, k) => f[k ? "lineTo" : "moveTo"](px(num(r, "x")), py(num(r, "y"))));
-    f.stroke();
-    const r = rows[i];
-    f.fillStyle = "#c00"; f.fillRect(px(num(r, "x")) - 5, py(num(r, "y")) - 5, 10, 10);
-    f.fillStyle = "#090"; f.fillRect(px(num(r, "target_x")) - 3, py(num(r, "target_y")) - 3, 6, 6);
-    const v = rows.map(r => num(r, $("col").value)), lo = Math.min(...v), span = Math.max(...v) - lo || 1;
-    g.clearRect(0, 0, 880, 220);
-    g.beginPath();
-    v.forEach((y, k) => g[k ? "lineTo" : "moveTo"](k / (v.length - 1 || 1) * 880, 205 - (y - lo) / span * 190));
-    g.strokeStyle = "#36c"; g.stroke();
-    g.fillStyle = "#c00"; g.fillRect(i / (rows.length - 1 || 1) * 880, 0, 1, 220);
-    g.fillStyle = "#000"; g.fillText("max " + (lo + span).toFixed(1), 4, 10); g.fillText("min " + lo.toFixed(1), 4, 218);
-    $("ts").textContent = (num(r, "ms") / 1000).toFixed(2) + " s";
-    $("row").textContent = head.map((h, k) => h + ": " + r[k]).join("\n");
-}
-function problems() {
-    const out = [], flagged = new Set();
-    rows.forEach((r, i) => {
-        if (r[head.indexOf("event")]) out.push([i, r[head.indexOf("event")]]);
-        head.forEach((h, k) => {
-            const hot = h.endsWith("_temp") && +r[k] >= 55, low = h === "battery_pct" && +r[k] < 30;
-            if ((hot || low) && !flagged.has(h)) { flagged.add(h); out.push([i, (hot ? "HOT " : "LOW ") + h + " = " + r[k]]); }
-        });
+"use strict";
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const HALF = 70.2, RAD = Math.PI / 180;
+const BUTTONS = ["L1", "L2", "R1", "R2", "Up", "Down", "Left", "Right", "X", "B", "Y", "A"];
+const MECH_MODES = ["off", "power", "position", "timed", "until", "home"];
+const FIELDS = ["x", "y", "z", "length", "width", "angle", "scale"];
+
+// ---------------------------------------------------------------- the run
+let run = null, now = 0, playing = false, cam = "field";
+
+function parse(text) {
+    const lines = text.split("\n");
+    let meta = null;
+    if (lines[0].startsWith("#")) { try { meta = JSON.parse(lines[0].slice(1)); } catch { meta = null; } lines.shift(); }
+    const names = (lines.shift() || "").trim().split(",");
+    if (names[0] !== "ms") throw new Error("This isn't an Echo run file.");
+    const rows = lines.map(l => l.replace(/\r$/, "").split(",")).filter(r => r.length >= names.length); // drops a half saved last line
+    if (rows.length < 2) throw new Error("This run has no data in it.");
+    const cols = {}, events = [];
+    names.forEach((name, k) => {
+        if (name === "event") return;
+        const old = { stick_y: "c1_ly", stick_x: "c1_rx" }[name] || name;
+        cols[old] = Float64Array.from(rows, r => r[k] === "" || r[k] === undefined ? NaN : +r[k]);
     });
-    $("ev").replaceChildren(...out.map(([i, text]) => {
-        const li = document.createElement("li");
-        li.textContent = (num(rows[i], "ms") / 1000).toFixed(2) + " s  " + text;
-        if (/TIMEOUT|LOST|check ports|HOT|LOW|failed|stall|jam|blocked/.test(text)) li.className = "bad";
-        li.onclick = () => { $("t").value = i; draw(); };
-        return li;
-    }));
+    const start = cols.ms[0], t = cols.ms.map(ms => (ms - start) / 1000);
+    rows.forEach((r, i) => r.slice(names.length - 1).join(" ").split("; ").forEach(e => { if (e.trim()) events.push({ t: t[i], text: e.trim() }); }));
+    const has = new Set();
+    for (const [name, c] of Object.entries(cols)) {
+        if (!name.endsWith("_temp") && name !== "battery_pct") continue;
+        const i = c.findIndex(v => name === "battery_pct" ? v < 30 : v >= 55);
+        if (i >= 0 && !has.has(name)) { has.add(name); events.push({ t: t[i], text: `${name === "battery_pct" ? "LOW battery" : "HOT " + name.slice(0, -5)}: ${c[i]}${name === "battery_pct" ? "%" : "°C"}` }); }
+    }
+    events.sort((a, b) => a.t - b.t);
+    for (const e of events) e.bad = /TIMEOUT|COLLISION|LOST|check ports|HOT|LOW|failed|stall|jam|blocked/.test(e.text);
+    const r = { meta, cols, t, events, n: rows.length, end: t[t.length - 1] };
+    r.mechs = Object.keys(cols).filter(c => c.endsWith("_pos") && cols[c.slice(0, -4) + "_target"]).map(c => c.slice(0, -4));
+    r.motors = Object.keys(cols).filter(c => /^m\d+_rpm$/.test(c)).map(c => c.slice(0, -4));
+    return r;
 }
-$("f").onchange = async e => {
-    const lines = (await e.target.files[0].text()).trim().split("\n").map(l => l.trim().split(","));
-    head = lines.shift();
-    rows = lines.filter(r => r.length >= head.length - 1); // drop a half written last line
-    if (!rows.length) return;
-    $("t").max = rows.length - 1; $("t").value = 0;
-    $("col").replaceChildren(...head.slice(1, -1).map(h => new Option(h)));
-    $("col").value = "error";
-    problems(); draw();
+
+const wrap = d => d - 360 * Math.round(d / 360);
+
+/** Where the robot was on the field. setPose() makes the raw numbers jump, but the robot didn't, so those are joined up. */
+function place(r) {
+    const { x, y, heading, field_x: fx, field_y: fy, field_heading: fh, target_x: tx, target_y: ty } = r.cols, n = r.n;
+    const w = r.world = { x: new Float64Array(n), y: new Float64Array(n), h: new Float64Array(n), d: new Float64Array(n),
+        tx: new Float64Array(n), ty: new Float64Array(n) };
+    // frame: field = rotate(raw, a) + (ox, oy)
+    let a = 0, ox = 0, oy = 0, moved = 0;
+    const known = fx ? fx.findIndex(Number.isFinite) : -1;
+    r.onField = known >= 0;
+    $("startAt").hidden = r.onField;
+    const align = (i, X, Y, H) => {
+        a = H - heading[i];
+        const c = Math.cos(a * RAD), s = Math.sin(a * RAD);
+        ox = X - (x[i] * c + y[i] * s); oy = Y - (-x[i] * s + y[i] * c);
+    };
+    if (!r.onField) align(0, +$("sx").value || 0, +$("sy").value || 0, +$("sh").value || 0);
+    for (let i = 0; i < n; i++) {
+        if (r.onField) { const k = Math.max(i, known); align(k, fx[k], fy[k], fh[k]); if (i < known) { a = fh[known] - heading[i]; } }
+        else if (i > 0) {
+            const dt = Math.max(r.t[i] - r.t[i - 1], .01), step = Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]);
+            if (step > 100 * dt + 1 || Math.abs(heading[i] - heading[i - 1]) > 900 * dt + 5) {
+                // a jump before it ever moved is just the start position being set
+                if (moved < 1) align(i, +$("sx").value || 0, +$("sy").value || 0, +$("sh").value || 0);
+                else align(i, w.x[i - 1], w.y[i - 1], w.h[i - 1]);
+            } else moved += step;
+        }
+        const c = Math.cos(a * RAD), s = Math.sin(a * RAD), to = (X, Y) => [ox + X * c + Y * s, oy - X * s + Y * c];
+        [w.x[i], w.y[i]] = r.onField && i < known ? [fx[known], fy[known]] : to(x[i], y[i]);
+        w.h[i] = heading[i] + a;
+        [w.tx[i], w.ty[i]] = tx && Number.isFinite(tx[i]) && r.cols.running[i] ? to(tx[i], ty[i]) : [NaN, NaN];
+        // keep the heading continuous, so it turns the way the robot did
+        if (i > 0) {
+            w.h[i] = w.h[i - 1] + wrap(w.h[i] - w.h[i - 1]);
+            const m = (w.h[i] + w.h[i - 1]) / 2 * RAD;
+            w.d[i] = w.d[i - 1] + (w.x[i] - w.x[i - 1]) * Math.sin(m) + (w.y[i] - w.y[i - 1]) * Math.cos(m);
+        }
+    }
+    // from the positions, as the logged speed is one noisy 10 ms sample
+    r.cols.speed = new Float64Array(n);
+    r.cols.turn_speed = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+        const j = Math.max(0, i - 2), k = Math.min(n - 1, i + 2), dt = r.t[k] - r.t[j] || 1;
+        r.cols.speed[i] = (w.d[k] - w.d[j]) / dt;
+        r.cols.turn_speed[i] = (w.h[k] - w.h[j]) / dt;
+    }
+}
+
+function row(t) { // last row at or before t
+    let lo = 0, hi = run.n - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (run.t[m] <= t) lo = m; else hi = m - 1; }
+    return lo;
+}
+function at(col, t = now) { // smooth between rows
+    if (!col) return NaN;
+    const i = row(t), j = Math.min(i + 1, run.n - 1);
+    if (i === j || !Number.isFinite(col[j])) return col[i];
+    return col[i] + (col[j] - col[i]) * Math.min(1, (t - run.t[i]) / (run.t[j] - run.t[i] || 1));
+}
+
+// ---------------------------------------------------------------- the robot
+const DEFAULTS = { arm: [10, 2], fourBar: [12, 2], slide: [14, 8], roller: [3, 9], claw: [5, 6] };
+let model = null;
+
+function makeModel() {
+    const meta = run.meta || { body: [15, 15, 9], parts: run.mechs.map(id => ({ id, piston: false, kind: "arm" })) };
+    const [bw, bl, bh] = meta.body, count = {};
+    const parts = meta.parts.map(p => {
+        const guess = !p.shape;
+        // a lift is the same type as an arm in the code, so go by its name
+        const lifts = guess && !p.piston && p.kind === "arm" && /lift|elevator|cascade/i.test(p.id);
+        if (lifts) p = { ...p, kind: "slide" };
+        const k = count[p.kind + p.piston] = (count[p.kind + p.piston] ?? -1) + 1;
+        let s = p.shape;
+        if (guess) {
+            const side = (k % 2 ? 1 : -1) * (bw / 2 - 1 - (k >> 1) * 3);
+            s = p.kind === "roller" ? [0, bl / 2 + 1 - k * 3.5, 3 + k * 2.5, 0, bw - 4, 0, 0]
+                : p.kind === "claw" ? [0, bl / 2, bh, 0, 0, 0, 0]
+                : lifts ? [0, -3, bh, 0, 0, 90, DEFAULTS.slide[0] / (run.cols[p.id + "_pos"] || []).reduce((a, v) => Math.max(a, v || 0), 1)]
+                : p.piston ? [side, -bl / 2 + 1, 4, 4, 1, 180, 0]
+                : [side, -2, bh, 0, 0, 90, 0];
+        }
+        const part = { id: p.id, piston: p.piston, kind: p.kind, on: p.on || "", guess };
+        FIELDS.forEach((f, i) => part[f] = s[i]);
+        part.length ||= DEFAULTS[p.kind][0]; part.width ||= DEFAULTS[p.kind][1];
+        part.scale ||= p.piston ? (p.kind === "slide" ? 4 : p.kind === "claw" ? 30 : 90) : p.kind === "slide" ? .03 : 1;
+        return part;
+    });
+    return { body: [bw, bl, bh], parts };
+}
+const modelKey = () => "echo-robot:" + model.parts.map(p => p.id).join(",");
+function loadModel() {
+    model = makeModel();
+    try {
+        const saved = JSON.parse(localStorage.getItem(modelKey()));
+        if (saved) model = saved;
+    } catch { /* storage is off, so edits just won't be kept */ }
+}
+function saveModel() { try { localStorage.setItem(modelKey(), JSON.stringify(model)); } catch { /* same */ } dirty = true; }
+
+// ---------------------------------------------------------------- small WebGL renderer, so this works with no internet
+const I = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+const mul = (a, b) => { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let v = 0; for (let k = 0; k < 4; k++) v += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = v; } return o; };
+const chain = (...m) => m.reduce(mul);
+const T = (x, y, z) => { const m = I(); m[12] = x; m[13] = y; m[14] = z; return m; };
+const S = (x, y, z) => { const m = I(); m[0] = x; m[5] = y; m[10] = z; return m; };
+const RX = d => { const m = I(), c = Math.cos(d * RAD), s = Math.sin(d * RAD); m[5] = c; m[6] = s; m[9] = -s; m[10] = c; return m; };
+const RZ = d => { const m = I(), c = Math.cos(d * RAD), s = Math.sin(d * RAD); m[0] = c; m[1] = s; m[4] = -s; m[5] = c; return m; };
+const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+function lookAt(eye, target, up) {
+    const z = unit(sub(eye, target)), x = unit(cross(up, z)), y = cross(z, x);
+    return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1];
+}
+function perspective(fov, aspect, near, far) {
+    const f = 1 / Math.tan(fov * RAD / 2);
+    return [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
+}
+
+const gl = $("gl").getContext("webgl", { antialias: true });
+let prog, loc, cube, tube, ribbon, dirty = true, colors = {};
+function mesh(data) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW); return { b, n: data.length / 6 }; }
+function quad(out, a, b, c, d, n) { for (const p of [a, b, c, a, c, d]) out.push(...p, ...n); }
+function setup() {
+    const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, `attribute vec3 p, n; uniform mat4 vp, m; varying vec3 vn;
+        void main() { vn = mat3(m) * n; gl_Position = vp * m * vec4(p, 1.); }`));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, `precision mediump float; varying vec3 vn; uniform vec4 color; uniform float flat_;
+        void main() { vec3 n = normalize(vn); float l = .62 + .30 * max(dot(n, normalize(vec3(.35, -.5, .8))), 0.) + .12 * n.z;
+        gl_FragColor = vec4(color.rgb * mix(l, 1., flat_), color.a); }`));
+    gl.linkProgram(prog); gl.useProgram(prog);
+    loc = { p: gl.getAttribLocation(prog, "p"), n: gl.getAttribLocation(prog, "n") };
+    for (const u of ["vp", "m", "color", "flat_"]) loc[u] = gl.getUniformLocation(prog, u);
+    const c = [], h = .5;
+    quad(c, [-h, -h, h], [h, -h, h], [h, h, h], [-h, h, h], [0, 0, 1]); quad(c, [-h, h, -h], [h, h, -h], [h, -h, -h], [-h, -h, -h], [0, 0, -1]);
+    quad(c, [h, -h, -h], [h, h, -h], [h, h, h], [h, -h, h], [1, 0, 0]); quad(c, [-h, -h, h], [-h, h, h], [-h, h, -h], [-h, -h, -h], [-1, 0, 0]);
+    quad(c, [-h, h, h], [h, h, h], [h, h, -h], [-h, h, -h], [0, 1, 0]); quad(c, [-h, -h, -h], [h, -h, -h], [h, -h, h], [-h, -h, h], [0, -1, 0]);
+    cube = mesh(c);
+    const t = [], N = 20; // along x, 1 long and 1 across
+    for (let i = 0; i < N; i++) {
+        const a = i / N * 2 * Math.PI, b = (i + 1) / N * 2 * Math.PI, m = (a + b) / 2;
+        const A = [Math.cos(a) / 2, Math.sin(a) / 2], B = [Math.cos(b) / 2, Math.sin(b) / 2];
+        quad(t, [-h, ...A], [h, ...A], [h, ...B], [-h, ...B], [0, Math.cos(m), Math.sin(m)]);
+        t.push(h, 0, 0, 1, 0, 0, h, ...A, 1, 0, 0, h, ...B, 1, 0, 0, -h, 0, 0, -1, 0, 0, -h, ...B, -1, 0, 0, -h, ...A, -1, 0, 0);
+    }
+    tube = mesh(t);
+    gl.enable(gl.DEPTH_TEST); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    theme();
+}
+function theme() {
+    for (const k of ["floor", "tile", "sky", "blue", "orange", "bad", "soft", "line"]) colors[k] = rgb(css("--" + k));
+    dirty = true;
+}
+function draw(shape, m, color, alpha = 1, flat = 0, first = 0, count = shape.n) {
+    if (count <= 0) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, shape.b);
+    gl.enableVertexAttribArray(loc.p); gl.vertexAttribPointer(loc.p, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(loc.n); gl.vertexAttribPointer(loc.n, 3, gl.FLOAT, false, 24, 12);
+    if (alpha < 1) { gl.enable(gl.BLEND); gl.depthMask(false); }
+    gl.uniformMatrix4fv(loc.m, false, m); gl.uniform4f(loc.color, ...color, alpha); gl.uniform1f(loc.flat_, flat);
+    gl.drawArrays(gl.TRIANGLES, first, count);
+    if (alpha < 1) { gl.disable(gl.BLEND); gl.depthMask(true); }
+}
+const box = (m, x, y, z, w, l, h, color, alpha) => draw(cube, chain(m, T(x, y, z), S(w, l, h)), color, alpha);
+
+function buildTrail() { // two triangles per row, flat on the floor
+    const out = [], w = run.world;
+    for (let i = 1; i < run.n; i++) {
+        const dx = w.x[i] - w.x[i - 1], dy = w.y[i] - w.y[i - 1], l = Math.hypot(dx, dy) || 1, X = -dy / l * .45, Y = dx / l * .45, z = .15;
+        quad(out, [w.x[i - 1] + X, w.y[i - 1] + Y, z], [w.x[i - 1] - X, w.y[i - 1] - Y, z], [w.x[i] - X, w.y[i] - Y, z], [w.x[i] + X, w.y[i] + Y, z], [0, 0, 1]);
+    }
+    if (ribbon) gl.deleteBuffer(ribbon.b);
+    ribbon = mesh(out);
+    run.targets = [];
+    for (let i = 0; i < run.n; i++) {
+        const last = run.targets[run.targets.length - 1], X = w.tx[i], Y = w.ty[i];
+        if (Number.isFinite(X) && !(last && last.motion === run.cols.motion[i])) run.targets.push({ X, Y, i, motion: run.cols.motion[i] });
+    }
+}
+
+// orbit: angles in degrees, distance in inches
+const view = { yaw: -25, pitch: 42, dist: 265, x: 0, y: -6, z: 0 };
+const partColors = [[.86, .45, .16], [.18, .55, .85], [.12, .62, .5], [.8, .62, .1], [.62, .38, .78], [.78, .32, .45]];
+
+function drawPart(p, i, base, moves) {
+    // everything it stands on moves it first
+    let m = base;
+    const seen = new Set([p.id]), stack = [];
+    for (let on = p.on; on && !seen.has(on);) { const parent = model.parts.find(q => q.id === on); if (!parent) break; seen.add(on); stack.unshift(parent); on = parent.on; }
+    for (const parent of stack) m = mul(m, moves.get(parent));
+    const v = value(p), c = partColors[i % partColors.length], dark = c.map(k => k * .6), L = p.length, W = p.width;
+    const mount = T(p.x, p.y, p.z);
+    if (p.kind === "arm") {
+        const a = chain(m, mount, RX(p.angle + v));
+        box(a, 0, L / 2, 0, W, L, 1, c); draw(tube, chain(m, mount, S(W + 1.2, 1.8, 1.8)), dark);
+    } else if (p.kind === "fourBar") {
+        const tip = [Math.cos((p.angle + v) * RAD) * L, Math.sin((p.angle + v) * RAD) * L];
+        for (const x of [-W / 2, W / 2]) for (const z of [0, 3]) box(chain(m, T(p.x + x, p.y, p.z + z), RX(p.angle + v)), 0, L / 2, 0, .6, L, .9, c);
+        box(m, p.x, p.y + tip[0], p.z + tip[1] + 1.5, W + 1.4, .9, 4.4, dark);
+    } else if (p.kind === "slide") {
+        const a = chain(m, mount, RX(p.angle));
+        if (p.piston) { box(a, 0, L / 2, 0, 1.3, L, 1.3, dark); box(a, 0, L / 2 + v, 0, .7, L, .7, c); }
+        else {
+            for (const x of [-W / 2, W / 2]) box(a, x, L / 2, 0, .8, L, 1.2, dark);
+            box(a, 0, v, 0, W + 1.6, 2, 2, c);
+        }
+    } else if (p.kind === "roller") {
+        const a = chain(m, mount, RX(v)), power = at(run.cols[p.id + "_cmd"]);
+        const col = Math.abs(power) > 5 ? c : c.map(k => k * .45 + .25);
+        draw(tube, mul(a, S(W, L, L)), col);
+        for (const r of [0, 90, 180, 270]) box(mul(a, RX(r)), 0, L / 2, 0, W, .5, .7, dark); // so you can see it spin
+    } else if (p.kind === "claw") {
+        const open = Math.max(-60, Math.min(60, v));
+        box(m, p.x, p.y, p.z, W, 1.4, 1.6, dark);
+        for (const side of [-1, 1]) box(chain(m, T(p.x + side * W / 2, p.y, p.z), RX(p.angle), RZ(-side * open)), 0, L / 2, 0, .9, L, 1.6, c);
+    }
+}
+function value(p) { return (at(run.cols[p.piston ? p.id : p.id + "_pos"]) || 0) * p.scale; }
+function motion(p) { // what a part does to the things mounted on it
+    const v = value(p), a = p.angle * RAD;
+    if (p.kind === "arm") return chain(T(p.x, p.y, p.z), RX(v), T(-p.x, -p.y, -p.z));
+    if (p.kind === "fourBar") { const b = (p.angle + v) * RAD; return T(0, (Math.cos(b) - Math.cos(a)) * p.length, (Math.sin(b) - Math.sin(a)) * p.length); }
+    if (p.kind === "slide") return T(0, Math.cos(a) * v, Math.sin(a) * v);
+    return I();
+}
+
+function render() {
+    const canvas = $("gl"), k = devicePixelRatio || 1, W = Math.round(canvas.clientWidth * k), H = Math.round(canvas.clientHeight * k);
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    gl.viewport(0, 0, W, H); gl.clearColor(...colors.sky, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (!W || !H) return;
+    const rx = run ? at(run.world.x) : 0, ry = run ? at(run.world.y) : 0, rh = run ? at(run.world.h) : 0;
+    const near = cam === "follow" || cam === "behind";
+    const focus = near ? [rx, ry, 14] : [view.x, view.y, view.z];
+    const yaw = (cam === "behind" ? rh : 0) + view.yaw, pitch = cam === "top" ? 89.9 : view.pitch;
+    const dir = [-Math.sin(yaw * RAD) * Math.cos(pitch * RAD), -Math.cos(yaw * RAD) * Math.cos(pitch * RAD), Math.sin(pitch * RAD)];
+    // a narrow window needs more distance to fit the field
+    const dist = view.dist * Math.max(1, near ? 1 : 1.45 * H / W), eye = focus.map((v, i) => v + dir[i] * dist);
+    const up = cam === "top" ? [Math.sin(yaw * RAD), Math.cos(yaw * RAD), 0] : [0, 0, 1];
+    gl.uniformMatrix4fv(loc.vp, false, mul(perspective(38, W / H, 2, 2000), lookAt(eye, focus, up)));
+
+    const o = I();
+    box(o, 0, 0, -1, HALF * 2, HALF * 2, 2, colors.floor);
+    const tile = HALF / 3;
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2) box(o, (i - 2.5) * tile, (j - 2.5) * tile, .02, tile, tile, .04, colors.tile);
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const w = x ? 1 : HALF * 2 + 2, l = x ? HALF * 2 : 1;
+        box(o, x * (HALF + .5), y * (HALF + .5), 1, w, l, 2, colors.soft); box(o, x * (HALF + .5), y * (HALF + .5), 11.5, w, l, 1, colors.soft);
+    }
+    if (run) {
+        const i = row(now), done = i * 6;
+        draw(ribbon, o, colors.blue, .35, 1, done, ribbon.n - done); draw(ribbon, o, colors.blue, 1, 1, 0, done);
+        for (const t of run.targets) {
+            const current = run.cols.motion[i] === t.motion && run.cols.running[i];
+            const s = current ? 3.4 : 2;
+            draw(tube, chain(T(t.X, t.Y, .3), [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1], S(.6, s, s)), colors.orange, current ? 1 : .55);
+        }
+        const base = chain(T(rx, ry, 0), RZ(-rh)), [bw, bl, bh] = model.body, wheel = 3.25, metal = [.62, .65, .68];
+        box(base, 0, 0, .12, bw + 1, bl + 1, .06, [0, 0, 0], .25); // shadow
+        const roll = -at(run.world.d) / (wheel / 2) / RAD;
+        for (const x of [-1, 1]) {
+            box(base, x * (bw / 2 - .4), 0, 2.4, .8, bl, 2, metal); box(base, x * (bw / 2 - 3), 0, 2.4, .8, bl, 2, metal);
+            for (const y of [-1, 0, 1]) {
+                const w = chain(base, T(x * (bw / 2 - 1.7), y * (bl / 2 - 1.9), wheel / 2), RX(roll));
+                draw(tube, mul(w, S(1.2, wheel, wheel)), [.2, .21, .22]); box(w, 0, 0, 0, 1.3, wheel * .85, .5, metal);
+            }
+            for (const y of [-1, 1]) box(base, x * (bw / 2 - .4), y * (bl / 2 - 1), (bh + 3) / 2, .8, .8, Math.max(bh - 3, .1), metal);
+            box(base, x * (bw / 2 - .4), 0, bh, .8, bl, .8, metal);
+        }
+        for (const y of [-1, 1]) box(base, 0, y * (bl / 2 - 1.2), 3.2, bw, .9, .9, metal);
+        box(base, 0, bl / 2 + .2, 4.4, 4, .5, 1.2, colors.orange); // marks the front
+        const moves = new Map(model.parts.map(p => [p, motion(p)]));
+        model.parts.forEach((p, k) => drawPart(p, k, base, moves));
+    }
+}
+
+// ---------------------------------------------------------------- panels
+const TABS = [["now", "Now"], ["events", "Events"], ["all", "All values"], ["robot", "Robot"]];
+let tab = "now";
+for (const [id, name] of TABS) $("tabs").append(el("button", { textContent: name, id: "tab-" + id, onclick: () => showTab(id) }));
+function showTab(id) {
+    tab = id;
+    for (const [t] of TABS) { $(t).hidden = t !== id; $("tab-" + t).setAttribute("role", "tab"); $("tab-" + t).setAttribute("aria-selected", t === id); }
+    if (run) panels(true);
+}
+const f = (v, d = 0) => Number.isFinite(v) ? v.toFixed(d).replace(/^-(0(\.0+)?)$/, "$1") : "–";
+function grid(title, head, rows) {
+    if (!rows.length) return [];
+    const table = el("table", {}, el("tr", {}, ...head.map(h => el("th", { textContent: h }))));
+    for (const r of rows) table.append(el("tr", {}, ...r.map(c => el("td", typeof c === "object" ? { textContent: c.text, className: c.hot ? "hot" : "" } : { textContent: c }))));
+    return [el("h3", { textContent: title }), table];
+}
+const temp = v => ({ text: f(v) + "°", hot: v >= 55 });
+let shownRow = -1;
+function panels(force) {
+    const i = row(now), c = run.cols, w = run.world;
+    $("clock").textContent = `${now.toFixed(2)} / ${run.end.toFixed(2)} s`;
+    if (i === shownRow && !force) return;
+    shownRow = i;
+    pads(i);
+    if (tab === "now") {
+        const g = (n, d) => f(c[n]?.[i], d);
+        const sensors = Object.keys(c).filter(n => /^(dist\d+_mm|optical\d+_hue|rotation\d+_deg|imu\d+_deg)$/.test(n));
+        const known = new Set(["ms", "mode"]), base = /^(battery|x$|y$|heading$|field_|speed|turn_speed|motion|running|target_|error|left_cmd|right_cmd|c[12]_|m\d+_|dist\d+_|optical\d+_|rotation\d+_|imu\d+_)/;
+        const pistons = new Set(model.parts.filter(p => p.piston).map(p => p.id));
+        const extra = Object.keys(c).filter(n => !known.has(n) && !base.test(n) && !pistons.has(n) && !run.mechs.some(m => n.startsWith(m + "_")));
+        $("now").replaceChildren(
+            ...grid("Robot", ["", "", ""], [
+                ["Mode", "", ["Disabled", "Autonomous", "Driver"][c.mode[i]] ?? "–"],
+                [run.onField ? "On the field" : "On the field (from start)", `${f(w.x[i], 1)}, ${f(w.y[i], 1)}`, f(((w.h[i] % 360) + 360) % 360, 1) + "°"],
+                ["In your code", `${g("x", 1)}, ${g("y", 1)}`, g("heading", 1) + "°"],
+                ["Speed", g("speed", 1) + " in/s", g("turn_speed") + "°/s"],
+                ["Motion " + g("motion"), c.running[i] ? "running" : "idle", "error " + g("error", 1)],
+                ["Drive power", "", `${g("left_cmd")} / ${g("right_cmd")}`],
+                ["Battery", { text: g("battery_pct") + "%", hot: c.battery_pct[i] < 30 }, f(c.battery_mv[i] / 1000, 1) + " V"]]),
+            ...grid("Mechanisms", ["", "at", "target", "power", "mA", "temp"], run.mechs.map(m => {
+                const mode = c[m + "_mode"][i];
+                return [`${m} (${MECH_MODES[mode] ?? "–"})`, g(m + "_pos"), mode === 2 ? g(m + "_target") : "–", g(m + "_cmd"), g(m + "_ma"), temp(c[m + "_temp"][i])];
+            })),
+            ...grid("Pistons", ["", ""], [...pistons].map(p => [p, c[p]?.[i] ? "out" : "in"])),
+            ...grid("Motors", ["port", "rpm", "volts", "mA", "temp"], run.motors.map(m => [m.slice(1), g(m + "_rpm"), c[m + "_mv"] ? f(c[m + "_mv"][i] / 1000, 1) : "–", g(m + "_ma"), temp(c[m + "_temp"][i])])),
+            ...grid("Sensors", ["", ""], sensors.map(s => { const [, kind, port, u] = s.match(/^([a-z]+)(\d+)_(\w+)$/); return [`${{ dist: "distance", imu: "IMU" }[kind] || kind} ${port}`, `${g(s, u === "deg" ? 1 : 0)} ${u === "deg" ? "°" : u}`]; })),
+            ...grid("Your values", ["", ""], extra.map(n => [n, g(n, 3)])));
+    } else if (tab === "all") {
+        $("all").replaceChildren(...grid(`Row ${i + 1} of ${run.n}`, ["", ""], Object.keys(c).map(n => [n, Number.isFinite(c[n][i]) ? String(c[n][i]) : "–"])));
+    } else if (tab === "events") {
+        const list = [...$("events").querySelectorAll("button")];
+        let last = -1;
+        run.events.forEach((e, k) => { if (e.t <= now + 1e-6) last = k; });
+        list.forEach((b, k) => b.classList.toggle("now", k === last));
+    }
+}
+function listEvents() {
+    $("events").replaceChildren(...(run.events.length ? run.events.map(e => el("button", { onclick: () => seek(e.t) },
+        el("time", { textContent: e.t.toFixed(2) + " s" }), el("span", { textContent: (e.bad ? "⚠ " : "") + e.text, className: e.bad ? "hot" : "" }))) : [el("p", { className: "note", textContent: "Nothing happened in this run." })]));
+}
+function pads(i) {
+    const out = [];
+    for (const id of ["c1", "c2"]) {
+        const c = run.cols;
+        if (!c[id + "_ly"] || !Number.isFinite(c[id + "_ly"][i])) continue;
+        const stick = (x, y) => {
+            const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            s.setAttribute("width", 44); s.setAttribute("height", 44);
+            for (const [cx, cy, r, fill, stroke] of [[22, 22, 20, "none", "var(--soft)"], [22 + x / 127 * 15, 22 - y / 127 * 15, 6, "var(--blue)", "none"]]) {
+                const e = document.createElementNS(s.namespaceURI, "circle");
+                for (const [k, v] of Object.entries({ cx, cy, r, fill, stroke })) e.setAttribute(k, v);
+                s.append(e);
+            }
+            return s;
+        };
+        const bits = c[id + "_buttons"]?.[i] || 0, held = BUTTONS.filter((b, k) => bits >> k & 1).join(" ");
+        out.push(el("div", { className: "pad" }, stick(c[id + "_lx"]?.[i] || 0, c[id + "_ly"][i] || 0), " ", stick(c[id + "_rx"]?.[i] || 0, c[id + "_ry"]?.[i] || 0),
+            el("div", { textContent: `${id === "c1" ? "Controller" : "Partner"}: ${held || "no buttons"}` })));
+    }
+    $("pads").replaceChildren(...out);
+}
+
+function editor() {
+    const box = $("robot"), num = (label, get, set, step = .5) => el("label", {}, label, el("input", { type: "number", step, value: get(),
+        oninput: e => { set(+e.target.value || 0); saveModel(); } }));
+    const guesses = model.parts.some(p => p.guess);
+    box.replaceChildren(
+        el("p", { className: "note", textContent: (guesses ? "Some parts have no shape in your code, so their place is a guess. " : "") +
+            "Change the numbers until it looks like your robot, then copy the code. Inches from the center of the robot at floor level, with everything at 0." }),
+        el("p", {}, el("button", { textContent: "Copy C++", onclick: async e => {
+            const b = e.target;
+            try { await navigator.clipboard.writeText(cpp()); b.textContent = "Copied"; }
+            catch { box.append(el("pre", { textContent: cpp() })); b.textContent = "Code is below"; }
+            setTimeout(() => b.textContent = "Copy C++", 1500);
+        } }), " ", el("button", { textContent: "Undo my changes", onclick: () => { try { localStorage.removeItem(modelKey()); } catch { /* nothing saved */ } model = makeModel(); editor(); dirty = true; } })),
+        el("fieldset", {}, el("legend", { textContent: "Body" }), ...["width", "length", "height"].map((n, i) => num(n, () => model.body[i], v => model.body[i] = v))),
+        ...model.parts.map(p => {
+            const kind = el("select", { onchange: e => { p.kind = e.target.value; p.guess = false; saveModel(); } }, ...(p.piston ? ["arm", "slide", "claw"] : Object.keys(DEFAULTS)).map(k => new Option(k)));
+            kind.value = p.kind;
+            const on = el("select", { onchange: e => { p.on = e.target.value; p.guess = false; saveModel(); } }, new Option("the robot", ""), ...model.parts.filter(q => q !== p && q.kind !== "roller" && q.kind !== "claw").map(q => new Option(q.id)));
+            on.value = p.on;
+            const hint = { x: "x (right)", y: "y (forward)", z: "z (up)", length: p.kind === "roller" ? "diameter" : "length", angle: "angle at 0", scale: p.piston ? "travel" : "per degree" };
+            return el("fieldset", {}, el("legend", { textContent: p.id }), el("label", {}, "looks like", kind), el("label", {}, "mounted on", on),
+                ...FIELDS.map(k => num(hint[k] || k, () => +(+p[k]).toFixed(4), v => { p[k] = v; p.guess = false; }, k === "scale" ? .01 : k === "angle" ? 5 : .5)));
+        }));
+}
+function cpp() {
+    const ident = s => s.replace(/\W/g, "_");
+    return `onStart modelSetup([] {\n    robotModel()\n        .body(${model.body.join(", ")})` + model.parts.map(p => `\n        .${p.kind}(${ident(p.id)}, {` +
+        FIELDS.filter(k => p[k]).map(k => `.${k} = ${+(+p[k]).toFixed(4)}`).concat(p.on ? [`.on = "${p.on}"`] : []).join(", ") + "})").join("") + ";\n});\n";
+}
+
+// ---------------------------------------------------------------- timeline and graphs
+function sharp(canvas) {
+    const k = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); }
+    const g = canvas.getContext("2d");
+    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.font = "11px system-ui, sans-serif";
+    return [g, w, h];
+}
+function drawTime() {
+    const [g, w, h] = sharp($("time")), x = t => t / run.end * w, mode = run.cols.mode;
+    let from = 0;
+    for (let i = 1; i <= run.n; i++) if (i === run.n || mode[i] !== mode[from]) {
+        const a = x(run.t[from]), b = i === run.n ? w : x(run.t[i]), name = ["Disabled", "Autonomous", "Driver"][mode[from]] || "";
+        g.globalAlpha = [.25, .45, .3][mode[from]] ?? .2; g.fillStyle = css(mode[from] === 1 ? "--blue" : "--soft"); g.fillRect(a, 12, b - a - 1, h - 12); g.globalAlpha = 1;
+        if (b - a > g.measureText(name).width + 8) { g.fillStyle = css("--ink"); g.fillText(name, a + 4, h - 7); }
+        from = i;
+    }
+    for (const e of run.events) { g.fillStyle = css(e.bad ? "--bad" : "--soft"); g.fillRect(x(e.t) - .5, e.bad ? 0 : 5, e.bad ? 2 : 1, e.bad ? 12 : 7); }
+    g.fillStyle = css("--ink"); g.fillRect(x(now) - 1, 0, 2, h);
+    $("time").setAttribute("aria-valuemax", run.end.toFixed(1)); $("time").setAttribute("aria-valuenow", now.toFixed(1));
+}
+let graphs = [];
+const EDGE = 48; // room for the numbers
+function signals() {
+    const pairs = run.mechs.map(m => [`${m}: position and target`, [m + "_pos", m + "_target"]]);
+    return new Map([...pairs, ["drive power: left and right", ["left_cmd", "right_cmd"]], ...Object.keys(run.cols).filter(c => c !== "ms").map(c => [c, [c]])]);
+}
+function makeGraphs() {
+    const all = signals(), first = run.mechs[0];
+    const wanted = [first ? `${first}: position and target` : "error", run.cols.speed ? "speed" : "error", "battery_mv"].filter(n => all.has(n));
+    graphs = wanted.map(name => {
+        const pick = el("select", { ariaLabel: "What to graph" }, ...[...all.keys()].map(n => new Option(n)));
+        pick.value = name;
+        const g = { pick, canvas: el("canvas"), read: el("span"), hover: null };
+        pick.onchange = () => { dirty = true; };
+        const time = e => { const r = g.canvas.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width - EDGE))) * run.end; };
+        g.canvas.onpointermove = e => { const t = time(e); graphs.forEach(o => o.hover = t); if (e.buttons) seek(t); dirty = true; };
+        g.canvas.onpointerleave = () => { graphs.forEach(o => o.hover = null); dirty = true; };
+        g.canvas.onpointerdown = e => { g.canvas.setPointerCapture(e.pointerId); seek(time(e)); };
+        g.root = el("div", { className: "graph" }, el("div", { className: "top" }, pick, g.read), g.canvas);
+        return g;
+    });
+    $("graphs").replaceChildren(...graphs.map(g => g.root));
+}
+function drawGraph(gr) {
+    const names = signals().get(gr.pick.value), [g, w, h] = sharp(gr.canvas), hues = ["--blue", "--orange"];
+    let lo = Infinity, hi = -Infinity;
+    for (const n of names) for (const v of run.cols[n]) if (Number.isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (lo > hi) { g.fillStyle = css("--soft"); g.fillText("No data", 4, h / 2); gr.read.textContent = ""; return; }
+    if (lo === hi) { lo -= 1; hi += 1; }
+    const X = t => t / run.end * (w - EDGE), Y = v => h - 5 - (v - lo) / (hi - lo) * (h - 10);
+    g.fillStyle = css("--line"); for (const v of lo < 0 && hi > 0 ? [lo, 0, hi] : [lo, hi]) g.fillRect(0, Y(v), w - EDGE, 1);
+    names.forEach((n, k) => {
+        g.strokeStyle = css(hues[k]); g.lineWidth = 2; g.lineJoin = "round"; g.beginPath();
+        let pen = false;
+        run.cols[n].forEach((v, i) => { if (!Number.isFinite(v)) { pen = false; return; } g[pen ? "lineTo" : "moveTo"](X(run.t[i]), Y(v)); pen = true; });
+        g.stroke();
+    });
+    const t = gr.hover ?? now, i = row(t);
+    g.fillStyle = css("--ink"); g.fillRect(X(now), 0, 1, h);
+    if (gr.hover !== null) { g.fillStyle = css("--soft"); g.fillRect(X(t), 0, 1, h); }
+    g.fillStyle = css("--soft"); const d = hi - lo < 10 && Math.abs(hi) < 1000 ? 2 : 0;
+    g.textAlign = "right"; g.fillText(f(hi, d), w - 2, 14); g.fillText(f(lo, d), w - 2, h - 8); g.textAlign = "left";
+    gr.read.replaceChildren(...names.flatMap((n, k) => [el("span", { className: "key", style: `border-color:${css(hues[k])}` }),
+        el("b", { textContent: f(run.cols[n][i], 1) }), names.length > 1 ? " " + (n.endsWith("_target") ? "target" : n.endsWith("_pos") ? "position" : n.split("_")[0]) + "  " : ""]),
+        gr.hover !== null ? ` at ${t.toFixed(2)} s` : "");
+}
+
+// ---------------------------------------------------------------- running it
+function seek(t) { now = Math.max(0, Math.min(run.end, t)); dirty = true; }
+function play(on) { if (!run) return; if (on && now >= run.end) now = 0; playing = on; $("play").textContent = on ? "Pause" : "Play"; dirty = true; }
+function load(text, name) {
+    let next;
+    try { next = parse(text); } catch (e) { $("file").textContent = `${name}: ${e.message}`; return false; }
+    run = next; now = 0; shownRow = -1; play(false);
+    $("file").textContent = `${name}  (${run.end.toFixed(0)} s, ${Object.keys(run.cols).length} values, ${(run.n / run.end).toFixed(0)} per second)`;
+    $("empty").hidden = true; $("empty").style.display = "none";
+    place(run); loadModel(); buildTrail(); listEvents(); editor(); makeGraphs(); showTab(tab);
+    dirty = true;
+    return true;
+}
+const openFile = async file => { if (file) load(await file.text(), file.name); };
+$("open").onclick = () => $("pick").click();
+$("pick").onchange = e => { openFile(e.target.files[0]); e.target.value = ""; };
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
+$("play").onclick = () => play(!playing);
+for (const id of ["sx", "sy", "sh"]) $(id).oninput = () => { if (run) { place(run); buildTrail(); shownRow = -1; dirty = true; } };
+const scrub = e => { if (!run) return; const r = $("time").getBoundingClientRect(); seek((e.clientX - r.left) / r.width * run.end); };
+$("time").onpointerdown = e => { $("time").setPointerCapture(e.pointerId); scrub(e); };
+$("time").onpointermove = e => { if (e.buttons) scrub(e); };
+addEventListener("keydown", e => {
+    if (!run || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); play(!playing); }
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); play(false); const i = row(now) + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 20 : 1); seek(run.t[Math.max(0, Math.min(run.n - 1, i))]); }
+});
+for (const b of document.querySelectorAll("[data-cam]")) b.onclick = () => {
+    cam = b.dataset.cam;
+    for (const o of document.querySelectorAll("[data-cam]")) o.setAttribute("aria-pressed", o === b);
+    Object.assign(view, { field: { yaw: -25, pitch: 42, dist: 265, y: -6 }, follow: { yaw: -35, pitch: 25, dist: 100, y: 0 }, behind: { yaw: 0, pitch: 22, dist: 105, y: 0 }, top: { yaw: 0, pitch: 88, dist: 225, y: 0 } }[cam], { x: 0, z: 0 });
+    dirty = true;
 };
-$("t").oninput = $("col").onchange = draw;
+const canvas = $("gl");
+canvas.onpointerdown = e => canvas.setPointerCapture(e.pointerId);
+canvas.onpointermove = e => {
+    if (!e.buttons) return;
+    if (e.buttons & 2 || e.shiftKey) {
+        const k = view.dist / canvas.clientHeight * .7, c = Math.cos(view.yaw * RAD), s = Math.sin(view.yaw * RAD);
+        view.x -= (e.movementX * c - e.movementY * s) * k; view.y += (e.movementX * s + e.movementY * c) * k;
+    } else { view.yaw += e.movementX * .35; view.pitch = Math.max(3, Math.min(88, view.pitch + e.movementY * .3)); }
+    dirty = true;
+};
+canvas.oncontextmenu = e => e.preventDefault();
+canvas.addEventListener("wheel", e => { e.preventDefault(); view.dist = Math.max(20, Math.min(500, view.dist * Math.exp(e.deltaY * .001))); dirty = true; }, { passive: false });
+new ResizeObserver(() => dirty = true).observe($("stage"));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", theme);
+
+let last = performance.now();
+function frame(t) {
+    const dt = Math.min(.1, (t - last) / 1000); last = t;
+    if (playing) { now += dt * $("rate").value; dirty = true; if (now >= run.end) { now = run.end; play(false); } }
+    if (dirty) { dirty = false; render(); if (run) { panels(); drawTime(); graphs.forEach(drawGraph); } }
+    requestAnimationFrame(frame);
+}
+showTab("now");
+if (gl) { setup(); requestAnimationFrame(frame); } else $("empty").textContent = "This browser can't show 3D (no WebGL). Try Chrome, Edge or Firefox.";
+// ?log=file.csv opens a run by itself when this page is on a web server
+const link = new URLSearchParams(location.search).get("log");
+if (link && location.protocol.startsWith("http")) fetch(link).then(r => r.ok ? r.text() : Promise.reject()).then(x => load(x, link)).catch(() => $("file").textContent = `Couldn't open ${link}`);
 </script>
+</html>

@@ -1,43 +1,43 @@
 #include "main.h"
-#include "autons.hpp"
-#include "robot.hpp"
-#include "subsystems.hpp"
+#include "echo/api.hpp"
 
-using namespace equinox;
-
-// CHECK EVERY PORT AND MEASUREMENT BEFORE RUNNING
+// A blank starter. Change every port and measurement to match your robot.
+// Fuller projects are in the examples folder.
 
 pros::Controller controller(pros::E_CONTROLLER_MASTER);
 
-// drivetrain
-pros::MotorGroup leftMotors({-13, 1, -11}, pros::MotorGearset::blue);
-pros::MotorGroup rightMotors({19, -18, 20}, pros::MotorGearset::blue);
+// drivetrain: negative ports are reversed
+pros::MotorGroup leftMotors({-1, -2, -3}, pros::MotorGearset::blue);
+pros::MotorGroup rightMotors({4, 5, 6}, pros::MotorGearset::blue);
+echo::Drivetrain drivetrain(&leftMotors, &rightMotors,
+                            12, // track width, inches
+                            echo::Omniwheel::NEW_325, // wheel size
+                            450, // wheel rpm
+                            2); // horizontal drift
 
-// imu and odom pods (wheel size and offsets are placeholders, measure yours)
-equinox::Imu imu(17);
-equinox::Rotation horizontalEnc(5);
-equinox::Rotation verticalEnc(15);
-TrackingWheel horizontal(&horizontalEnc, Omniwheel::NEW_2, -4);
-TrackingWheel vertical(&verticalEnc, Omniwheel::NEW_2, -1);
+// odometry: add tracking wheels here if you have them
+echo::Imu imu(7);
+echo::OdomSensors sensors(nullptr, nullptr, nullptr, nullptr, &imu);
 
-Drivetrain drivetrain(&leftMotors, &rightMotors, 12, Omniwheel::NEW_325, 450, 2);
-ControllerSettings linearController(10, 0, 3, 3, 1, 100, 3, 500, 20);
-ControllerSettings angularController(2, 0, 10, 3, 1, 100, 3, 500, 0);
-OdomSensors sensors(&vertical, nullptr, &horizontal, nullptr, &imu);
-Chassis chassis(drivetrain, linearController, angularController, sensors);
+// kP, kI, kD, anti windup, small error, small timeout, large error, large timeout, slew
+echo::ControllerSettings linearController(10, 0, 3, 3, 1, 100, 3, 500, 20);
+echo::ControllerSettings angularController(2, 0, 10, 3, 1, 100, 3, 500, 0);
 
-Bot bot(chassis, drivetrain,
-        {.liftHeight = [] { return lift.position() / *lift.settings.maxPos; }});
-DistanceReset distanceReset(bot, wallSensors);
+echo::Chassis chassis(drivetrain, linearController, angularController, sensors);
+echo::Bot bot(chassis, drivetrain);
+echo::AutonSelector selector;
 
-AutonSelector selector;
+void exampleAuton() {
+    bot.setPose(0, 0, 0);
+    bot.moveToPoint(0, 24, 2000);
+    bot.turnToHeading(90, 1000);
+    bot.waitUntilDone();
+}
 
 void initialize() {
-    equinox::init(chassis, bot); // subsystem setups, calibration, port check, logging
-
-    bindEmergencyCancel(bot, pros::E_CONTROLLER_DIGITAL_B);
-    selector.add("test", testAuton);
-    selector.add("nothing", doNothing);
+    echo::init(chassis, bot);
+    selector.add("example", exampleAuton);
+    selector.add("nothing", [] {});
     selector.start();
 }
 
@@ -48,12 +48,8 @@ void competition_initialize() {}
 void autonomous() { selector.run(); }
 
 void opcontrol() {
-    DriverProfile driver {.headingHold = 1.5};
     while (true) {
-        bot.drive(controller, driver);
-        // X runs the selected auton when there's no competition switch
-        if (!pros::competition::is_connected() && controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X))
-            autonomous();
+        bot.drive(controller);
         pros::delay(10);
     }
 }

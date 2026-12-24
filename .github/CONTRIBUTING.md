@@ -10,8 +10,7 @@ All types of contributions are encouraged and valued. See the [Table of Contents
 > - Refer this project in your project's readme
 > - Mention the project at local meetups with your fellow competitors
 > - Mention the use of this project in judging presentations
-> - Open a bug report or feature request [here](https://github.com/LemLib/LemLib/issues/new/choose)
-> - Discuss and give feedback in our [Discord](https://discord.gg/pCHr7XZUTj)
+> - Open a bug report or feature request [here](https://github.com/omg29/Echo-Lib/issues/new/choose)
 
 
 
@@ -34,15 +33,15 @@ All types of contributions are encouraged and valued. See the [Table of Contents
 
 ## 🙋I Have a Question
 
-> If you want to ask a question, we assume that you have read the available [Documentation](https://lemlib.readthedocs.io/en/v0.5.0/index.html).
+> If you want to ask a question, we assume that you have read the available [Documentation](https://github.com/omg29/Echo-Lib/tree/master/docs).
 
-Before you ask a question, it is best to search for existing [Issues](https://github.com/LemLib/LemLib/issues) that might help you. In case you have found a suitable issue and still need clarification, you can write your question in this issue. In addition, you can also search for existing questions in the [Vex Discord](https://discord.gg/VUStG8p), the [VEX Forum](https://www.vexforum.com/), or our [Discord](https://discord.gg/pCHr7XZUTj).
+Before you ask a question, it is best to search for existing [Issues](https://github.com/omg29/Echo-Lib/issues) that might help you. In case you have found a suitable issue and still need clarification, you can write your question in this issue. In addition, you can also search for existing questions in the [Vex Discord](https://discord.gg/VUStG8p), or the [VEX Forum](https://www.vexforum.com/).
 
 If you then still feel the need to ask a question and need clarification, we recommend the following:
 
-- Open an [Issue](https://github.com/LemLib/LemLib/issues/new).
+- Open an [Issue](https://github.com/omg29/Echo-Lib/issues/new).
 - Provide as much context as you can about what you're running into.
-- Provide Kernel, CLI, and LemLib versions (e.g PROS 3.8.0, CLI 3.4.1, LemLib 0.4.5)
+- Provide Kernel, CLI, and Echo versions (e.g PROS 4.2.2, CLI 3.5.6, Echo 0.2.0-beta.1)
 - Any additional information you think is relevant
 
 We will then take care of the issue as soon as possible.
@@ -64,26 +63,25 @@ We will then take care of the issue as soon as possible.
 
 A good bug report shouldn't leave others needing to chase you up for more information. Therefore, we ask you to investigate carefully, collect information and describe the issue in detail in your report. Please complete the following steps in advance to help us fix any potential bug as fast as possible.
 
-- Make sure that you are using the latest version of LemLib, PROS, and the CLI.
-- Determine if your bug is really a bug and not an error on your side e.g. incorrect chassis setup (Make sure that you have read the [documentation](https://lemlib.readthedocs.io/en/v0.5.0/index.html). If you are looking for support, you might want to check [this section](#i-have-a-question)).
-- To see if other users have experienced (and potentially already solved) the same issue you are having, check if there is not already a bug report existing for your bug or error in the [bug tracker](https://github.com/LemLib/LemLib/issues?q=label%3Abug).
+- Make sure that you are using the latest version of Echo, PROS, and the CLI.
+- Determine if your bug is really a bug and not an error on your side e.g. incorrect chassis setup (Make sure that you have read the [documentation](https://github.com/omg29/Echo-Lib/tree/master/docs). If you are looking for support, you might want to check [this section](#i-have-a-question)).
+- To see if other users have experienced (and potentially already solved) the same issue you are having, check if there is not already a bug report existing for your bug or error in the [bug tracker](https://github.com/omg29/Echo-Lib/issues?q=label%3Abug).
 - Collect information about the bug:
   - Logger Messages
-  - Kernel, CLI, and LemLib versions
+  - Kernel, CLI, and Echo versions
   - Any additional templates being used and their versions
   - Can you reliably reproduce the issue?
 
 <!-- omit in toc -->
 #### 🐛How Do I Submit a Good Bug Report?
 
-> You must never report security-related issues, vulnerabilities, or bugs including sensitive information to the issue tracker, or elsewhere in public. Instead sensitive bugs must be sent by email to <liamteale6@gmail.com>.
-<!-- You may add a PGP key to allow the messages to be sent encrypted as well. -->
+> You must never report security-related issues, vulnerabilities, or bugs including sensitive information to the issue tracker, or elsewhere in public. Instead, report them privately through the [Security tab](https://github.com/omg29/Echo-Lib/security).
 
 We use GitHub issues to track bugs and errors. If you run into an issue with the project:
 
-- Open an [Issue](https://github.com/LemLib/LemLib/issues/new). Use the Bug Report issue template.
+- Open an [Issue](https://github.com/omg29/Echo-Lib/issues/new). Use the Bug Report issue template.
 - Explain the behavior you would expect and the actual behavior.
-- Provide the version of the PROS kernel, the PROS CLI, and LemLib
+- Provide the version of the PROS kernel, the PROS CLI, and Echo
 - List any additional templates and their versions
 - Please provide as much context as possible and describe the *reproduction steps* that someone else can follow to recreate the issue on their own. This usually includes your code. For good bug reports you should isolate the problem and create a reduced test case.
 - Provide the information you collected in the previous section.
@@ -98,25 +96,25 @@ Once it's filed:
 
 ### ✨Suggesting Enhancements
 
-This section guides you through submitting an enhancement suggestion for LemLib, **including completely new features and minor improvements to existing functionality**. Following these guidelines will help maintainers and the community to understand your suggestion and find related suggestions.
+This section guides you through submitting an enhancement suggestion for Echo, **including completely new features and minor improvements to existing functionality**. Following these guidelines will help maintainers and the community to understand your suggestion and find related suggestions.
 
 <!-- omit in toc -->
 #### ✨Before Submitting an Enhancement
 
 - Make sure that you are using the latest version.
-- Read the [documentation](https://lemlib.readthedocs.io/en/v0.5.0/index.html) carefully and find out if the functionality is already covered, maybe by an individual configuration.
-- Perform a [search](https://github.com/LemLib/LemLib/issues) to see if the enhancement has already been suggested. If it has, add a comment to the existing issue instead of opening a new one.
+- Read the [documentation](https://github.com/omg29/Echo-Lib/tree/master/docs) carefully and find out if the functionality is already covered, maybe by an individual configuration.
+- Perform a [search](https://github.com/omg29/Echo-Lib/issues) to see if the enhancement has already been suggested. If it has, add a comment to the existing issue instead of opening a new one.
 - Find out whether your idea fits with the scope and aims of the project. It's up to you to make a strong case to convince the project's developers of the merits of this feature. Keep in mind that we want features that will be useful to the majority of our users and not just a small subset.
 
 <!-- omit in toc -->
 #### ✨How Do I Submit a Good Enhancement Suggestion?
 
-Enhancement suggestions are tracked as [GitHub issues](https://github.com/LemLib/LemLib/issues). You can use the Feature Request issue template upon creation of a new issue.
+Enhancement suggestions are tracked as [GitHub issues](https://github.com/omg29/Echo-Lib/issues). You can use the Feature Request issue template upon creation of a new issue.
 
 - Use a **clear and descriptive title** for the issue to identify the suggestion.
 - Provide a **step-by-step description of the suggested enhancement** in as many details as possible.
 - **Describe the current behavior** so the project team can understand the difference between your suggestion and the current behavior.
-- **Explain why this enhancement would be useful** to most LemLib users and/or maintainers.
+- **Explain why this enhancement would be useful** to most Echo users and/or maintainers.
 - **(Optional) List possible implementations and alternatives** you have in mind.
 
 
@@ -152,27 +150,29 @@ Here is a list of recommended extensions:
 In order to build the project, you need to use PROS
 - Generate compile commands: `pros build-compile-commands`
 - Build the project: `pros build`
-- Create the template zip: `pros build template`
+- Create the template zip: `pros make template`
+- Build an example: `pros make EXAMPLE=competition-robot`
+- Run the tests on your computer: `sh tests/run.sh`
 
 You can apply the kernel to your project with the following commands
-- Fetch the kernel: `pros c fetch LemLib@a.b.c-d.zip`
-- Apply the kernel: `pros c apply LemLib@a.b.c-d`
-- Remove the template: `pros c remove LemLib@a.b.c-d`
+- Fetch the kernel: `pros c fetch Echo@a.b.c-d.zip`
+- Apply the kernel: `pros c apply Echo@a.b.c-d`
+- Remove the template: `pros c remove Echo@a.b.c-d`
 
-In order to contribute to LemLib, you will need to [fork](https://help.github.com/en/github/getting-started-with-github/fork-a-repo) the repository and clone it to your local machine. You can then [commit](#commit-messages) your changes to your fork. Once you are done, you can [create a pull request](https://help.github.com/en/github/collaborating-with-issues-and-pull-requests/creating-a-pull-request) to the master branch. You can use the [Pull Request Template](https://github.com/LemLib/LemLib/blob/master/.github/PULL_REQUEST_TEMPLATE.md) to structure your pull request.
+In order to contribute to Echo, you will need to [fork](https://help.github.com/en/github/getting-started-with-github/fork-a-repo) the repository and clone it to your local machine. You can then [commit](#commit-messages) your changes to your fork. Once you are done, you can [create a pull request](https://help.github.com/en/github/collaborating-with-issues-and-pull-requests/creating-a-pull-request) to the master branch. You can use the [Pull Request Template](https://github.com/omg29/Echo-Lib/blob/master/.github/PULL_REQUEST_TEMPLATE.md) to structure your pull request.
 
 
 ### 📝Improving The Documentation
-We use a combination of [Doxygen](http://www.doxygen.nl/), [Breathe](https://www.breathe-doc.org/), and [Sphinx](https://www.sphinx-doc.org/en/master/) to generate our documentation. The documentation is hosted on [Read The Docs](https://docs.readthedocs.io/en/stable/), which gives us both free hosting, and automatic versioning of the documentation. It automatically deploys after every commit.
+We use a combination of [Doxygen](http://www.doxygen.nl/), [Breathe](https://www.breathe-doc.org/), and [Sphinx](https://www.sphinx-doc.org/en/master/) to generate our documentation. The documentation is hosted on [Read The Docs](https://docs.readthedocs.io/en/stable/), which gives us both free hosting, and automatic versioning of the documentation. 
 
 You can improve the documentation by:
 - Editing the [README](../README.md)
 - Adding/Editing comments in the source code
-- Editing the [Doxygen configuration file](https://github.com/LemLib/LemLib/blob/master/docs/Doxyfile)
-- Adding/Editing [Tutorials](https://github.com/LemLib/LemLib/tree/master/docs/tutorials)
-- Opening an [Issue](https://github.com/LemLib/LemLib/issues) to suggest a change or to report a bug
+- Editing the [Doxygen configuration file](https://github.com/omg29/Echo-Lib/blob/master/docs/Doxyfile)
+- Adding/Editing [Tutorials](https://github.com/omg29/Echo-Lib/tree/master/docs/tutorials)
+- Opening an [Issue](https://github.com/omg29/Echo-Lib/issues) to suggest a change or to report a bug
 
-Changes should be requested via a [Pull Request](https://help.github.com/en/github/collaborating-with-issues-and-pull-requests/creating-a-pull-request) to the LemLib repository. You can use the [Pull Request Template](https://github.com/LemLib/LemLib/blob/master/.github/PULL_REQUEST_TEMPLATE.md) to structure your pull request. Additionally, you should verify that the documentation builds correctly on your machine.
+Changes should be requested via a [Pull Request](https://help.github.com/en/github/collaborating-with-issues-and-pull-requests/creating-a-pull-request) to the Echo repository. You can use the [Pull Request Template](https://github.com/omg29/Echo-Lib/blob/master/.github/PULL_REQUEST_TEMPLATE.md) to structure your pull request. Additionally, you should verify that the documentation builds correctly on your machine.
 
 You can do so by installing Doxygen, and all of the python dependencies listed in `docs/requirements.txt`. Once you've done that, run the following commands to render the documentation:
 
@@ -188,7 +188,7 @@ Then you can view the documentation by pointing your browser at the `./_build/ht
 
 ### 💄C++ Coding Style
 
-We use our own style guide for LemLib. Here are the most important rules:
+We use our own style guide for Echo. Here are the most important rules:
  - Use `lowerCamelCase` for variables and functions
  - Use `UpperCamelCase` for classes and structs
  - Use `UPPER_SNAKE_CASE` for macros
